@@ -42,7 +42,8 @@ jobs:
       - name: Version
         id: v
         shell: bash
-        run: echo "version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')" >> "$GITHUB_OUTPUT"
       - run: flutter build windows --release
       - name: Inno Setup
         shell: pwsh
