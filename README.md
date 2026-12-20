@@ -52,7 +52,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 | **Doublons** | Détection par lien, titre, ingrédients et source : *Annuler, Remplacer, Fusionner, Enregistrer quand même*. Rien n'est supprimé automatiquement. |
 | **Sauvegarde** | Export/restauration (ZIP : JSON ouvert + photos), sauvegarde automatique quotidienne (10 conservées), restauration **par fusion sans perte**. |
 | **Transcription audio** | Si la légende ne contient pas la recette, l'audio de la vidéo est transcrit **sur l'appareil** avec Whisper (modèle « Rapide » 141 Mo ou « Précis » 465 Mo, téléchargé une fois). Ingrédients et étapes tirés de l'oral marqués « à vérifier », transcription complète dans les notes. À activer dans *Paramètres → Import et IA*. |
-| **Mises à jour** | Vérification quotidienne des nouvelles versions. Windows : téléchargement en arrière-plan et installation silencieuse au lancement suivant. macOS, iPhone, Android : la nouvelle version est signalée avec un lien. yt-dlp est mis à jour chaque semaine. |
+| **Mises à jour** | Vérification à chaque lancement (puis toutes les 6 h). Windows : téléchargement en arrière-plan puis installation silencieuse automatique après un compte à rebours de 15 s (bouton « Plus tard » : installation au lancement suivant), relance automatique. macOS, iPhone, Android : la nouvelle version est signalée avec un lien. yt-dlp est mis à jour chaque semaine. |
 | **Synchronisation** | Directe entre vos appareils sur le même réseau, chiffrée, automatique (voir plus bas). |
 
 ### Ce qui n'est pas possible (et pourquoi)

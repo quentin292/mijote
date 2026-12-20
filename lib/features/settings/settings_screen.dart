@@ -501,9 +501,9 @@ class _UpdatesCard extends ConsumerWidget {
         return SettingsCard(
           title: 'Mises à jour',
           subtitle: u.canSelfInstall
-              ? 'Clairemomix vérifie chaque jour s\'il existe une nouvelle version, la télécharge, '
-                  'puis l\'installe au lancement suivant.'
-              : 'Clairemomix vérifie chaque jour s\'il existe une nouvelle version et vous la signale.',
+              ? 'À chaque lancement, Clairemomix vérifie s\'il existe une nouvelle version, la télécharge '
+                  'et l\'installe automatiquement (puis se relance).'
+              : 'À chaque lancement, Clairemomix vérifie s\'il existe une nouvelle version et vous la signale.',
           trailing: Switch(value: u.autoEnabled, onChanged: (v) => u.setAuto(v)),
           children: [
             InfoLine('Version installée', appVersion),

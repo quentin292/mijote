@@ -1,9 +1,12 @@
 /// Mises à jour automatiques de Clairemomix et de ses outils.
 ///
-/// - L'application consulte les versions publiées sur GitHub
-///   (dépôt public quentin292/mijote) une fois par jour.
-/// - Windows : l'installateur est téléchargé en arrière-plan puis installé
-///   en silence au lancement suivant (ou tout de suite sur demande).
+/// - À chaque lancement, l'application consulte les versions publiées sur
+///   GitHub (dépôt public quentin292/mijote), puis toutes les 6 heures tant
+///   qu'elle reste ouverte.
+/// - Windows : si une version plus récente existe, l'installateur est
+///   téléchargé en arrière-plan puis installé en silence (compte à rebours
+///   de quelques secondes, annulable) ; l'application se relance seule.
+///   Une mise à jour reportée s'installe au lancement suivant.
 /// - macOS, iPhone, Android : l'application signale la nouvelle version et
 ///   ouvre la page de téléchargement (ces systèmes interdisent à une app de
 ///   se remplacer elle-même hors magasin).
@@ -64,6 +67,10 @@ class UpdateController extends ChangeNotifier {
   bool autoEnabled = true;
   Timer? _timer;
 
+  /// Vrai quand une mise à jour vient d'être téléchargée automatiquement et
+  /// doit être installée : l'interface affiche alors un compte à rebours.
+  bool autoInstallPending = false;
+
   bool get canSelfInstall => Platform.isWindows;
   bool get updateAvailable => latest != null && compareVersions(latest!.version, appVersion) > 0;
 
@@ -84,7 +91,8 @@ class UpdateController extends ChangeNotifier {
     }
     await _cleanupOld();
     if (autoEnabled) {
-      _timer = Timer(const Duration(seconds: 20), _autoTick);
+      // Vérification immédiate à chaque lancement.
+      unawaited(_autoTick());
     }
     return false;
   }
@@ -93,20 +101,29 @@ class UpdateController extends ChangeNotifier {
     autoEnabled = v;
     await repo.setSetting('update.auto', v ? '1' : '0');
     _timer?.cancel();
-    if (v) _timer = Timer(const Duration(seconds: 5), _autoTick);
+    if (v) {
+      unawaited(_autoTick());
+    } else {
+      autoInstallPending = false;
+    }
     notifyListeners();
   }
 
   Future<void> _autoTick() async {
+    _timer?.cancel();
     try {
-      if (lastCheck == null || DateTime.now().difference(lastCheck!) > const Duration(hours: 20)) {
+      if (phase != UpdatePhase.checking && phase != UpdatePhase.downloading) {
         await check(download: true);
+        if (autoEnabled && canSelfInstall && phase == UpdatePhase.ready && updateAvailable) {
+          autoInstallPending = true;
+          notifyListeners();
+        }
       }
       await _updateYtDlpWeekly();
     } catch (e) {
       debugPrint('Mise à jour automatique : $e');
     }
-    _timer = Timer(const Duration(hours: 6), _autoTick);
+    if (autoEnabled) _timer = Timer(const Duration(hours: 6), _autoTick);
   }
 
   /// Interroge GitHub. Si [download] et Windows, télécharge l'installateur.
@@ -188,6 +205,13 @@ class UpdateController extends ChangeNotifier {
     phase = UpdatePhase.ready;
     progress = null;
     message = 'La version ${r.version} est prête : elle s\'installera au prochain lancement.';
+  }
+
+  /// L'utilisateur reporte l'installation : elle aura lieu au prochain lancement.
+  void postponeInstall() {
+    autoInstallPending = false;
+    message = 'La version ${latest?.version} s\'installera au prochain lancement.';
+    notifyListeners();
   }
 
   /// Lance l'installateur en silence et ferme l'application ; il la relance

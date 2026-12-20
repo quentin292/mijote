@@ -10,6 +10,7 @@ import '../core/theme/app_theme.dart';
 import '../import/platform.dart';
 import 'providers.dart';
 import 'router.dart';
+import 'update_overlay.dart';
 
 class MijoteApp extends ConsumerStatefulWidget {
   const MijoteApp({super.key});
@@ -93,6 +94,10 @@ class _MijoteAppState extends ConsumerState<MijoteApp> with WidgetsBindingObserv
       themeMode: mode,
       themeAnimationDuration: const Duration(milliseconds: 250),
       routerConfig: appRouter,
+      builder: (context, child) => Stack(children: [
+        if (child != null) Positioned.fill(child: child),
+        const AutoUpdateOverlay(),
+      ]),
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [Locale('fr', 'FR')],
       localizationsDelegates: const [
