@@ -112,12 +112,12 @@ class _AiSectionState extends ConsumerState<AiSection> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SettingsCard(
-        title: 'Comment Mijote lit une recette',
+        title: 'Comment Clairemomix lit une recette',
         children: const [
           HelpText('Par défaut, tout est analysé sur cet appareil : données structurées des sites de recettes, '
               'légendes et descriptions publiques des vidéos, sous-titres YouTube, puis un analyseur de texte local. '
               'Aucune clé API n\'est nécessaire.', icon: Icons.lock_outline_rounded),
-          HelpText('Mijote n\'invente jamais d\'ingrédient ni de quantité : ce qui est incertain est signalé '
+          HelpText('Clairemomix n\'invente jamais d\'ingrédient ni de quantité : ce qui est incertain est signalé '
               'pour que vous le vérifiiez avant d\'enregistrer.'),
           HelpText('Limites : le contenu parlé d\'une vidéo n\'est pas transcrit (seuls la légende, la description '
               'et les sous-titres publiés sont lus). Instagram et Facebook limitent l\'accès aux publications : '
@@ -190,7 +190,7 @@ class _AiSectionState extends ConsumerState<AiSection> {
                 Text(remote ? 'Données envoyées à un service externe' : 'Données traitées sur votre réseau', style: t.titleSmall),
                 const SizedBox(height: 6),
                 Text(
-                  'Lors d\'un import, et seulement si l\'analyse locale ne suffit pas, Mijote envoie à '
+                  'Lors d\'un import, et seulement si l\'analyse locale ne suffit pas, Clairemomix envoie à '
                   '${remote ? 'ce service (${Uri.tryParse(cfg.baseUrl)?.host ?? cfg.baseUrl})' : 'ce modèle'} : '
                   'le texte public de la recette importée (légende, description, sous-titres ou texte de la page, '
                   'limité à 12 000 caractères) et une consigne demandant de le structurer.\n'

@@ -289,7 +289,7 @@ class _DataSectionState extends ConsumerState<_DataSection> {
       SettingsCard(
         title: 'Exporter et restaurer',
         subtitle: 'Le fichier de sauvegarde (.zip) contient toutes vos recettes au format JSON ouvert, '
-            'avec les photos. Il peut être restauré sur n\'importe quel appareil Mijote.',
+            'avec les photos. Il peut être restauré sur n\'importe quel appareil Clairemomix.',
         children: [
           Wrap(spacing: 10, runSpacing: 10, children: [
             FilledButton.icon(
@@ -315,7 +315,7 @@ class _DataSectionState extends ConsumerState<_DataSection> {
       ),
       SettingsCard(
         title: 'Sauvegardes automatiques',
-        subtitle: 'Une sauvegarde est créée chaque jour à l\'ouverture de Mijote. Les 10 plus récentes sont conservées.',
+        subtitle: 'Une sauvegarde est créée chaque jour à l\'ouverture de Clairemomix. Les 10 plus récentes sont conservées.',
         trailing: TextButton.icon(
           onPressed: _busy ? null : _backupNow,
           icon: _busy
@@ -447,7 +447,7 @@ class _AboutSection extends ConsumerWidget {
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Mijote', style: t.headlineSmall),
+              Text('Clairemomix', style: t.headlineSmall),
               Text('Version $appVersion · votre carnet de recettes personnel', style: t.bodyMedium),
             ]),
           ),
@@ -458,7 +458,7 @@ class _AboutSection extends ConsumerWidget {
         children: const [
           HelpText('Vos recettes sont stockées uniquement sur vos appareils.', icon: Icons.lock_outline_rounded),
           HelpText('Pas de compte, pas de publicité, pas de revente de données, aucun envoi silencieux.', icon: Icons.block_rounded),
-          HelpText('Lors d\'un import, Mijote télécharge la page publique du lien que vous avez fourni, comme le ferait un navigateur.',
+          HelpText('Lors d\'un import, Clairemomix télécharge la page publique du lien que vous avez fourni, comme le ferait un navigateur.',
               icon: Icons.public_rounded),
           HelpText('La synchronisation se fait directement entre vos appareils, chiffrée (AES-256-GCM).', icon: Icons.sync_lock_rounded),
           HelpText('L\'IA est désactivée par défaut. Si vous l\'activez, Paramètres → Import et IA détaille ce qui est transmis.',
@@ -474,7 +474,7 @@ class _AboutSection extends ConsumerWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton(
-              onPressed: () => showLicensePage(context: context, applicationName: 'Mijote', applicationVersion: appVersion),
+              onPressed: () => showLicensePage(context: context, applicationName: 'Clairemomix', applicationVersion: appVersion),
               child: const Text('Licences des composants'),
             ),
           ),

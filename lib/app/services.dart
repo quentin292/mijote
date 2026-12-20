@@ -34,7 +34,7 @@ class AppServices {
 
   static Future<AppServices> create() async {
     final support = await getApplicationSupportDirectory();
-    final dataDir = Directory(p.join(support.path, 'Mijote'));
+    final dataDir = Directory(p.join(support.path, 'Clairemomix'));
     await dataDir.create(recursive: true);
     final db = AppDatabase.open(File(p.join(dataDir.path, 'mijote.sqlite')));
 

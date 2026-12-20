@@ -1,4 +1,4 @@
-# Mijote
+# Clairemomix
 
 Votre carnet de recettes personnel : importez une recette vue sur Instagram, TikTok, YouTube, Pinterest, Facebook ou un site de cuisine, organisez-la, cuisinez-la pas à pas, planifiez vos repas et faites vos courses. Tout reste **sur vos appareils** : pas de compte, pas de cloud, pas de publicité.
 
@@ -11,31 +11,31 @@ Applications : **Windows**, **macOS**, **iPhone/iPad** (et Android en bonus). In
 Les applications sont construites automatiquement par GitHub Actions à chaque envoi sur `main` (onglet **Actions** → dernière exécution → section *Artifacts*) et publiées dans **Releases** pour chaque version `v*`.
 
 ### Windows
-1. Téléchargez `Mijote-x.y.z-Windows-Installation.exe`.
+1. Téléchargez `Clairemomix-x.y.z-Windows-Installation.exe`.
 2. Lancez-le. Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » car l'application n'est pas signée par un certificat payant : cliquez sur **Informations complémentaires** → **Exécuter quand même**.
 3. L'installateur crée le raccourci du **menu Démarrer** et, si la case est cochée, celui du **Bureau**.
-4. Pour l'**épingler à la barre des tâches** : clic droit sur l'icône Mijote (menu Démarrer ou barre des tâches pendant que Mijote est ouvert) → **Épingler à la barre des tâches**. Windows interdit aux installateurs de le faire automatiquement.
-5. Au premier lancement, Windows peut demander d'autoriser Mijote sur le réseau : acceptez pour les **réseaux privés** (nécessaire à la synchronisation avec vos autres appareils).
+4. Pour l'**épingler à la barre des tâches** : clic droit sur l'icône Clairemomix (menu Démarrer ou barre des tâches pendant que Clairemomix est ouvert) → **Épingler à la barre des tâches**. Windows interdit aux installateurs de le faire automatiquement.
+5. Au premier lancement, Windows peut demander d'autoriser Clairemomix sur le réseau : acceptez pour les **réseaux privés** (nécessaire à la synchronisation avec vos autres appareils).
 
-Désinstallation : *Paramètres Windows → Applications → Mijote → Désinstaller*. Vos recettes sont conservées, sauf si vous choisissez de les supprimer quand la question est posée.
+Désinstallation : *Paramètres Windows → Applications → Clairemomix → Désinstaller*. Vos recettes sont conservées, sauf si vous choisissez de les supprimer quand la question est posée.
 
-Une version **portable** (`…-Windows-portable.zip`) est aussi fournie : décompressez et lancez `mijote.exe`.
+Une version **portable** (`…-Windows-portable.zip`) est aussi fournie : décompressez et lancez `clairemomix.exe`.
 
 ### macOS
-1. Téléchargez `Mijote-macOS.zip`, décompressez-le et glissez **Mijote** dans *Applications*.
+1. Téléchargez `Clairemomix-macOS.zip`, décompressez-le et glissez **Clairemomix** dans *Applications*.
 2. L'application n'est pas notariée par Apple : au premier lancement, faites **clic droit → Ouvrir**, puis **Ouvrir**. (Sur macOS 15 et plus : *Réglages système → Confidentialité et sécurité → Ouvrir quand même*.)
 
 ### iPhone / iPad
 Apple n'autorise l'installation d'une application hors App Store que si elle est **signée**. Deux possibilités :
 - **Avec un Mac et Xcode (gratuit)** : ouvrez `ios/Runner.xcworkspace`, choisissez votre identifiant Apple dans *Signing & Capabilities*, branchez l'iPhone et lancez. Avec un compte gratuit, l'application doit être réinstallée tous les 7 jours ; avec le programme développeur Apple (99 €/an), elle est valable 1 an et peut passer par TestFlight.
-- **Sans Mac** : le fichier `Mijote-iOS-non-signe.ipa` produit par GitHub Actions peut être installé avec un outil de signature comme Sideloadly ou AltStore (compte Apple gratuit, renouvellement tous les 7 jours).
+- **Sans Mac** : le fichier `Clairemomix-iOS-non-signe.ipa` produit par GitHub Actions peut être installé avec un outil de signature comme Sideloadly ou AltStore (compte Apple gratuit, renouvellement tous les 7 jours).
 
 ### Android
-Installez `Mijote-Android.apk` (autorisez l'installation depuis cette source).
+Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette source).
 
 ---
 
-## Ce que fait Mijote
+## Ce que fait Clairemomix
 
 | Domaine | Fonctionnalités |
 |---|---|
@@ -52,16 +52,16 @@ Installez `Mijote-Android.apk` (autorisez l'installation depuis cette source).
 | **Synchronisation** | Directe entre vos appareils sur le même réseau, chiffrée, automatique (voir plus bas). |
 
 ### Ce qui n'est pas possible (et pourquoi)
-- **Transcription de l'audio des vidéos** : non incluse. Elle demanderait d'embarquer un modèle de reconnaissance vocale (plusieurs centaines de Mo). Mijote lit la légende, la description et les sous-titres publiés.
-- **Instagram et Facebook** bloquent souvent la lecture des publications sans compte connecté. Si rien n'est trouvé, Mijote le dit, garde le lien, et propose de coller la légende.
-- **Menu Partager sur iPhone** : il nécessite une extension iOS native à créer dans Xcode. En attendant : copiez le lien puis ouvrez Mijote (il propose automatiquement le lien copié), ou utilisez un raccourci iOS qui ouvre `mijote://importer?url=<lien>`. Sur Android, Mijote apparaît directement dans le menu Partager.
+- **Transcription de l'audio des vidéos** : non incluse. Elle demanderait d'embarquer un modèle de reconnaissance vocale (plusieurs centaines de Mo). Clairemomix lit la légende, la description et les sous-titres publiés.
+- **Instagram et Facebook** bloquent souvent la lecture des publications sans compte connecté. Si rien n'est trouvé, Clairemomix le dit, garde le lien, et propose de coller la légende.
+- **Menu Partager sur iPhone** : il nécessite une extension iOS native à créer dans Xcode. En attendant : copiez le lien puis ouvrez Clairemomix (il propose automatiquement le lien copié), ou utilisez un raccourci iOS qui ouvre `mijote://importer?url=<lien>`. Sur Android, Clairemomix apparaît directement dans le menu Partager.
 
 ---
 
 ## Confidentialité
 
 - Stockage **local** (base SQLite dans le dossier de l'application). Pas de compte, pas de publicité, pas de revente, pas d'envoi silencieux.
-- Lors d'un import, Mijote télécharge uniquement la **page publique** du lien fourni, comme un navigateur.
+- Lors d'un import, Clairemomix télécharge uniquement la **page publique** du lien fourni, comme un navigateur.
 - **IA désactivée par défaut** : l'analyse est locale, sans clé API. Option possible dans *Paramètres → Import et IA* :
   - **Ollama** (modèle local sur votre ordinateur ou votre réseau) : rien ne sort de chez vous ;
   - **service compatible OpenAI** (LM Studio en local, ou un service distant comme OpenAI ou Mistral).
@@ -73,11 +73,11 @@ Installez `Mijote-Android.apk` (autorisez l'installation depuis cette source).
 
 ## Synchronisation entre appareils
 
-Pas de serveur : chaque appareil Mijote est à la fois client et serveur sur le **réseau local** (port TCP 47862, découverte Bonjour/mDNS `_mijote._tcp`).
+Pas de serveur : chaque appareil Clairemomix est à la fois client et serveur sur le **réseau local** (port TCP 47862, découverte Bonjour/mDNS `_mijote._tcp`).
 
 1. *Paramètres → Synchronisation* sur le premier appareil : **Afficher un code** (valable 3 minutes).
 2. Sur le second : **Saisir un code**, choisir l'appareil détecté (ou taper son adresse IP) et le code.
-3. C'est tout : ensuite, dès que les deux appareils sont sur le même réseau avec Mijote ouvert, ils se synchronisent quelques secondes après chaque modification, puis toutes les 2 minutes.
+3. C'est tout : ensuite, dès que les deux appareils sont sur le même réseau avec Clairemomix ouvert, ils se synchronisent quelques secondes après chaque modification, puis toutes les 2 minutes.
 
 Fonctionnement :
 - L'appairage dérive une clé (PBKDF2) du code ; les échanges sont ensuite **chiffrés AES-256-GCM** avec un secret partagé propre à la paire.

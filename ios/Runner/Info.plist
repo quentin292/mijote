@@ -19,7 +19,7 @@
 		</dict>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Mijote synchronise vos recettes directement avec vos autres appareils sur le même réseau Wi-Fi, sans serveur.</string>
+	<string>Clairemomix synchronise vos recettes directement avec vos autres appareils sur le même réseau Wi-Fi, sans serveur.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_mijote._tcp</string>
@@ -39,7 +39,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Mijote</string>
+	<string>Clairemomix</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -47,7 +47,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Mijote</string>
+	<string>Clairemomix</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

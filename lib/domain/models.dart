@@ -1,4 +1,4 @@
-/// Modèles métier de Mijote (indépendants de la base de données).
+/// Modèles métier de Clairemomix (indépendants de la base de données).
 library;
 
 import 'package:uuid/uuid.dart';

@@ -86,7 +86,7 @@ class _MijoteAppState extends ConsumerState<MijoteApp> with WidgetsBindingObserv
   Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider);
     return MaterialApp.router(
-      title: 'Mijote',
+      title: 'Clairemomix',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),

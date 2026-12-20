@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
-/// Palette Mijote : naturelle, chaleureuse, apaisée.
+/// Palette Clairemomix : naturelle, chaleureuse, apaisée.
 class MijoteColors {
   static const cream = Color(0xFFF7F3EC);
   static const creamDeep = Color(0xFFEFE8DC);

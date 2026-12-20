@@ -149,7 +149,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           Text('Importer une recette', style: t.headlineLarge),
           const SizedBox(height: 6),
           Text('Collez le lien d\'une recette vue sur Internet ou les réseaux sociaux. '
-              'Mijote récupère les informations publiques et prépare une fiche que vous pourrez vérifier.',
+              'Clairemomix récupère les informations publiques et prépare une fiche que vous pourrez vérifier.',
               style: t.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 22),
           SegmentedButton<bool>(

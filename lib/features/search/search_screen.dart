@@ -121,7 +121,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 title: _natural ? 'Décrivez votre envie' : 'Qu\'avez-vous sous la main ?',
                 message: _natural
                     ? 'Exemple : « Je cherche une recette rapide avec du poulet et de la crème ».'
-                    : 'Ajoutez quelques ingrédients : Mijote classe vos recettes selon ce qu\'il vous manque.',
+                    : 'Ajoutez quelques ingrédients : Clairemomix classe vos recettes selon ce qu\'il vous manque.',
               ),
             )
           else if (recipes.isEmpty)

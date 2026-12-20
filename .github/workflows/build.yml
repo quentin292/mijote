@@ -55,10 +55,10 @@ jobs:
           & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" installer\mijote.iss
       - name: Version portable (zip)
         shell: pwsh
-        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath build\installer\Mijote-${{ steps.v.outputs.version }}-Windows-portable.zip
+        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath build\installer\Clairemomix-${{ steps.v.outputs.version }}-Windows-portable.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Mijote-Windows
+          name: Clairemomix-Windows
           path: build/installer/*
       - name: Publier la version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -81,10 +81,10 @@ jobs:
       - name: Archive
         run: |
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/Mijote.app dist/Mijote-macOS.zip
+          ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/Clairemomix.app dist/Clairemomix-macOS.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Mijote-macOS
+          name: Clairemomix-macOS
           path: dist/*
       - name: Publier la version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -108,10 +108,10 @@ jobs:
         run: |
           mkdir -p dist/Payload
           cp -R build/ios/iphoneos/Runner.app dist/Payload/
-          cd dist && zip -qr Mijote-iOS-non-signe.ipa Payload && rm -rf Payload
+          cd dist && zip -qr Clairemomix-iOS-non-signe.ipa Payload && rm -rf Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: Mijote-iOS
+          name: Clairemomix-iOS
           path: dist/*
       - name: Publier la version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -135,10 +135,10 @@ jobs:
           channel: stable
           cache: true
       - run: flutter build apk --release
-      - run: mkdir -p dist && cp build/app/outputs/flutter-apk/app-release.apk dist/Mijote-Android.apk
+      - run: mkdir -p dist && cp build/app/outputs/flutter-apk/app-release.apk dist/Clairemomix-Android.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Mijote-Android
+          name: Clairemomix-Android
           path: dist/*
       - name: Publier la version
         if: startsWith(github.ref, 'refs/tags/v')

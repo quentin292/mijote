@@ -1,4 +1,4 @@
-# Architecture de Mijote
+# Architecture de Clairemomix
 
 ## Choix techniques
 

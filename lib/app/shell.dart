@@ -142,7 +142,7 @@ class AppLogoTitle extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         const _Logo(size: 34),
         const SizedBox(width: 10),
-        Text('Mijote', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 25)),
+        Text('Clairemomix', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 25)),
       ]);
 }
 

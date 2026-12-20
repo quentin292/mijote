@@ -258,7 +258,7 @@ class SyncEngine {
   /// Appaire cet appareil avec l'hôte qui affiche [code].
   Future<String> pairWith(String host, int port, String code) async {
     final info = await probe(host, port);
-    if (info == null) throw SyncException('Aucun appareil Mijote ne répond à cette adresse.');
+    if (info == null) throw SyncException('Aucun appareil Clairemomix ne répond à cette adresse.');
     final hostId = info['deviceId'] as String;
     if (hostId == repo.deviceId) throw SyncException('Impossible de s\'appairer avec soi-même.');
     final key = await SyncCrypto.pairingKey(code, hostId);

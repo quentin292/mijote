@@ -325,7 +325,7 @@ class _Onboarding extends ConsumerWidget {
       padding: EdgeInsets.all(compact ? 22 : 36),
       decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(Radii.xl)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Bienvenue dans Mijote', style: t.titleMedium?.copyWith(color: scheme.primary)),
+        Text('Bienvenue dans Clairemomix', style: t.titleMedium?.copyWith(color: scheme.primary)),
         const SizedBox(height: 6),
         Text('Votre carnet de recettes, rien qu\'à vous.', style: compact ? t.headlineMedium : t.displaySmall),
         const SizedBox(height: 10),

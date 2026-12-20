@@ -36,7 +36,7 @@ Future<void> exportBackupFlow(BuildContext context, WidgetRef ref) async {
 Future<void> restoreBackupFlow(BuildContext context, WidgetRef ref) async {
   final services = ref.read(servicesProvider);
   final file = await FilePicker.pickFile(
-    dialogTitle: 'Choisir une sauvegarde Mijote',
+    dialogTitle: 'Choisir une sauvegarde Clairemomix',
     type: FileType.custom,
     allowedExtensions: ['zip'],
   );

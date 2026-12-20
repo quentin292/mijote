@@ -99,9 +99,9 @@ class BackupService {
     } catch (_) {
       throw BackupException('Les données de la sauvegarde sont illisibles.');
     }
-    if (data['format'] != format) throw BackupException('Ce fichier ne provient pas de Mijote.');
+    if (data['format'] != format) throw BackupException('Ce fichier ne provient pas de Clairemomix.');
     if ((data['version'] as int? ?? 0) > formatVersion) {
-      throw BackupException('Sauvegarde créée par une version plus récente de Mijote. Mettez l\'application à jour.');
+      throw BackupException('Sauvegarde créée par une version plus récente de Clairemomix. Mettez l\'application à jour.');
     }
     // Sécurité automatique avant restauration.
     await createAutoBackup(reason: 'avant-restauration');

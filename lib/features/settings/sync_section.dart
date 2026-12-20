@@ -75,7 +75,7 @@ class SyncSection extends ConsumerWidget {
           if (sync.enabled) ...[
             SettingsCard(
               title: 'Associer un appareil',
-              subtitle: 'À faire une seule fois par appareil. Ouvrez Mijote sur les deux appareils, '
+              subtitle: 'À faire une seule fois par appareil. Ouvrez Clairemomix sur les deux appareils, '
                   'connectés au même réseau.',
               children: [
                 Wrap(spacing: 10, runSpacing: 10, children: [
@@ -95,7 +95,7 @@ class SyncSection extends ConsumerWidget {
                     '« Saisir un code », choisissez l\'appareil et tapez le code affiché.'),
                 if (unpaired.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text('Appareils Mijote détectés sur le réseau', style: t.labelLarge),
+                  Text('Appareils Clairemomix détectés sur le réseau', style: t.labelLarge),
                   for (final d in unpaired)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -132,10 +132,10 @@ class SyncSection extends ConsumerWidget {
             title: 'Bon à savoir',
             children: const [
               HelpText('Les appareils se synchronisent automatiquement quand ils sont sur le même réseau et que '
-                  'Mijote est ouvert : quelques secondes après chaque modification, puis toutes les 2 minutes.'),
+                  'Clairemomix est ouvert : quelques secondes après chaque modification, puis toutes les 2 minutes.'),
               HelpText('Sur iPhone et iPad, la synchronisation n\'a lieu que lorsque l\'application est ouverte '
                   '(iOS n\'autorise pas un serveur local en arrière-plan).'),
-              HelpText('Sous Windows, autorisez Mijote dans le pare-feu quand Windows le demande (réseau privé), '
+              HelpText('Sous Windows, autorisez Clairemomix dans le pare-feu quand Windows le demande (réseau privé), '
                   'sinon les autres appareils ne pourront pas le joindre.'),
               HelpText('En dehors du réseau local, utilisez une sauvegarde (Données → Exporter) que vous '
                   'restaurez sur l\'autre appareil : la fusion est sans perte.'),
@@ -435,7 +435,7 @@ class _JoinDialogState extends ConsumerState<_JoinDialog> {
                 Text('1. Choisissez l\'appareil qui affiche le code', style: t.labelLarge),
                 const SizedBox(height: 6),
                 if (found.isEmpty && !_manual)
-                  const HelpText('Recherche des appareils Mijote sur le réseau… Si rien n\'apparaît, saisissez l\'adresse affichée sur l\'autre appareil.'),
+                  const HelpText('Recherche des appareils Clairemomix sur le réseau… Si rien n\'apparaît, saisissez l\'adresse affichée sur l\'autre appareil.'),
                 if (!_manual && found.isNotEmpty)
                   RadioGroup<String>(
                     groupValue: _selected?.deviceId,

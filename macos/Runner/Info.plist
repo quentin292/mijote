@@ -8,7 +8,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Mijote synchronise vos recettes directement avec vos autres appareils sur le même réseau, sans serveur.</string>
+	<string>Clairemomix synchronise vos recettes directement avec vos autres appareils sur le même réseau, sans serveur.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_mijote._tcp</string>

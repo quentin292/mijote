@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Mijote" "\0"
-            VALUE "FileDescription", "Mijote - carnet de recettes" "\0"
+            VALUE "CompanyName", "Clairemomix" "\0"
+            VALUE "FileDescription", "Clairemomix - carnet de recettes" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "mijote" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Mijote" "\0"
-            VALUE "OriginalFilename", "mijote.exe" "\0"
-            VALUE "ProductName", "Mijote" "\0"
+            VALUE "InternalName", "clairemomix" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Clairemomix" "\0"
+            VALUE "OriginalFilename", "clairemomix.exe" "\0"
+            VALUE "ProductName", "Clairemomix" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -69,7 +69,7 @@ class _BootstrapState extends State<_Bootstrap> {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.error_outline_rounded, size: 40),
                     const SizedBox(height: 16),
-                    const Text('Mijote n\'a pas pu démarrer', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                    const Text('Clairemomix n\'a pas pu démarrer', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     Text('$_error', textAlign: TextAlign.center),
                     const SizedBox(height: 16),
