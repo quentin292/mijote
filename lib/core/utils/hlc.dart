@@ -1,6 +1,6 @@
 /// Horloge logique hybride (HLC) : horodatage triable lexicographiquement
 /// qui reste cohérent même si les horloges des appareils divergent.
-/// Format : « 000001734712345678-0000-<appareil> ».
+/// Format : `000001734712345678-0000-appareil`.
 library;
 
 class Hlc {

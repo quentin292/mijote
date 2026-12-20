@@ -109,4 +109,17 @@ Abonne-toi pour plus de recettes !
       expect(r.steps, isEmpty);
     });
   });
+
+  test('formatIngredient se relit sans perte', () {
+    for (final line in [
+      '250 g de farine', '4 oeufs', '50 cl de lait', '1 pincée de sel', '2 c. à soupe d\'huile d\'olive',
+      '3 gousses d\'ail', '1,5 kg de pommes de terre', 'Sel, poivre', '½ citron',
+    ]) {
+      final a = parseIngredientLine(line);
+      final b = parseIngredientLine(formatIngredient(a));
+      expect(b.name, a.name, reason: line);
+      expect(b.quantity, a.quantity, reason: line);
+      expect(b.unit, a.unit, reason: line);
+    }
+  });
 }
