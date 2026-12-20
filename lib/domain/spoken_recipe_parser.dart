@@ -49,6 +49,9 @@ ParsedRecipeText parseSpokenRecipe(String transcript) {
   for (final s in sentences) {
     for (final clause in s.split(_clauseSplit)) {
       for (final m in _quantityStart.allMatches(clause)) {
+        // « pour 4 personnes », « pendant 10 minutes » : pas un ingrédient.
+        final before = foldText(clause.substring(0, m.start)).trimRight();
+        if (RegExp(r'(?:^|\s)(?:pour|pendant|a|environ|dans|a peu pres)$').hasMatch(before)) continue;
         final ing = _ingredientAt(clause.substring(m.start));
         if (ing == null) continue;
         final key = ingredientKey(ing.name);

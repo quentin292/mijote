@@ -26,4 +26,9 @@ N'oublie pas de t'abonner !''';
     expect(r.ingredients, isEmpty);
     expect(r.warnings, isEmpty);
   });
+
+  test('ignore « pour 4 personnes » mal transcrit', () {
+    final r = parseSpokenRecipe('On fait des crêpes pour quatre pensons. Mets 250 grammes de farine dans un bol.');
+    expect(r.ingredients.map((i) => i.name), ['farine']);
+  });
 }

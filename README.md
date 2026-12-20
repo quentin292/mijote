@@ -8,11 +8,13 @@ Applications : **Windows**, **macOS**, **iPhone/iPad** (et Android en bonus). In
 
 ## Installer
 
-Les applications sont construites automatiquement par GitHub Actions à chaque envoi sur `main` (onglet **Actions** → dernière exécution → section *Artifacts*) et publiées dans **Releases** pour chaque version `v*`.
+Téléchargez la dernière version dans **[Releases](https://github.com/quentin292/mijote/releases/latest)**. Ensuite, l'application se met à jour toute seule (voir plus bas).
+
+Pour publier une nouvelle version : changez `version:` dans `pubspec.yaml` et `appVersion` dans `lib/app/version.dart`, puis poussez un tag `vX.Y.Z` : GitHub Actions construit et publie les installateurs.
 
 ### Windows
 1. Téléchargez `Clairemomix-x.y.z-Windows-Installation.exe`.
-2. Lancez-le. Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » car l'application n'est pas signée par un certificat payant : cliquez sur **Informations complémentaires** → **Exécuter quand même**.
+2. Lancez-le. L'installation se fait pour votre compte, sans droits administrateur. Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » car l'application n'est pas signée par un certificat payant : cliquez sur **Informations complémentaires** → **Exécuter quand même**.
 3. L'installateur crée le raccourci du **menu Démarrer** et, si la case est cochée, celui du **Bureau**.
 4. Pour l'**épingler à la barre des tâches** : clic droit sur l'icône Clairemomix (menu Démarrer ou barre des tâches pendant que Clairemomix est ouvert) → **Épingler à la barre des tâches**. Windows interdit aux installateurs de le faire automatiquement.
 5. Au premier lancement, Windows peut demander d'autoriser Clairemomix sur le réseau : acceptez pour les **réseaux privés** (nécessaire à la synchronisation avec vos autres appareils).
@@ -49,11 +51,13 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 | **Suivi** | Notes 5 étoiles, commentaires, historique de cuisine, dernière réalisation, nombre de fois cuisinée. |
 | **Doublons** | Détection par lien, titre, ingrédients et source : *Annuler, Remplacer, Fusionner, Enregistrer quand même*. Rien n'est supprimé automatiquement. |
 | **Sauvegarde** | Export/restauration (ZIP : JSON ouvert + photos), sauvegarde automatique quotidienne (10 conservées), restauration **par fusion sans perte**. |
+| **Transcription audio** | Si la légende ne contient pas la recette, l'audio de la vidéo est transcrit **sur l'appareil** avec Whisper (modèle « Rapide » 141 Mo ou « Précis » 465 Mo, téléchargé une fois). Ingrédients et étapes tirés de l'oral marqués « à vérifier », transcription complète dans les notes. À activer dans *Paramètres → Import et IA*. |
+| **Mises à jour** | Vérification quotidienne des nouvelles versions. Windows : téléchargement en arrière-plan et installation silencieuse au lancement suivant. macOS, iPhone, Android : la nouvelle version est signalée avec un lien. yt-dlp est mis à jour chaque semaine. |
 | **Synchronisation** | Directe entre vos appareils sur le même réseau, chiffrée, automatique (voir plus bas). |
 
 ### Ce qui n'est pas possible (et pourquoi)
-- **Transcription de l'audio des vidéos** : non incluse. Elle demanderait d'embarquer un modèle de reconnaissance vocale (plusieurs centaines de Mo). Clairemomix lit la légende, la description et les sous-titres publiés.
-- **Instagram et Facebook** bloquent souvent la lecture des publications sans compte connecté. Si rien n'est trouvé, Clairemomix le dit, garde le lien, et propose de coller la légende.
+- **Instagram et Facebook** bloquent souvent la lecture des publications sans compte connecté. Avec yt-dlp (sur ordinateur) l'audio reste souvent récupérable ; sinon Clairemomix le dit, garde le lien, et propose de coller la légende.
+- **Transcription sur iPhone** : fonctionne pour YouTube et TikTok ; Instagram et Facebook demandent yt-dlp, qui n'existe que sur ordinateur.
 - **Menu Partager sur iPhone** : il nécessite une extension iOS native à créer dans Xcode. En attendant : copiez le lien puis ouvrez Clairemomix (il propose automatiquement le lien copié), ou utilisez un raccourci iOS qui ouvre `mijote://importer?url=<lien>`. Sur Android, Clairemomix apparaît directement dans le menu Partager.
 
 ---
@@ -67,6 +71,8 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
   - **service compatible OpenAI** (LM Studio en local, ou un service distant comme OpenAI ou Mistral).
   
   Si une IA est activée, seul le **texte public de la recette importée** (12 000 caractères maximum) lui est envoyé, et seulement si l'analyse locale ne suffit pas. Jamais votre bibliothèque, vos notes, vos photos, votre planning ni vos courses. La réponse de l'IA est vérifiée : un ingrédient absent du texte d'origine est marqué comme incertain.
+- **Transcription audio** : le modèle Whisper est téléchargé depuis Hugging Face (vérifié par SHA-256) ; l'audio est récupéré depuis la plateforme de la vidéo, transcrit localement puis supprimé. Rien n'est envoyé à un service de transcription.
+- **Mises à jour** : simple lecture publique des versions sur GitHub (`api.github.com`), sans aucune donnée personnelle. Désactivable dans *Paramètres → À propos*.
 - La **clé API** éventuelle est stockée dans le coffre sécurisé du système (Gestionnaire d'identification Windows, Trousseau Apple). Elle n'est jamais dans le code source, la base, les sauvegardes ni la synchronisation.
 
 ---
