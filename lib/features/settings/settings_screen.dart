@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
+import '../../app/update_service.dart';
 import '../../app/version.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
@@ -453,6 +454,7 @@ class _AboutSection extends ConsumerWidget {
           ),
         ]),
       ]),
+      const _UpdatesCard(),
       SettingsCard(
         title: 'Confidentialité',
         children: const [
@@ -481,5 +483,70 @@ class _AboutSection extends ConsumerWidget {
         ],
       ),
     ]);
+  }
+}
+
+
+class _UpdatesCard extends ConsumerWidget {
+  const _UpdatesCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final u = ref.watch(servicesProvider).updates;
+    final t = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: u,
+      builder: (context, _) {
+        final busy = u.phase == UpdatePhase.checking || u.phase == UpdatePhase.downloading;
+        return SettingsCard(
+          title: 'Mises à jour',
+          subtitle: u.canSelfInstall
+              ? 'Clairemomix vérifie chaque jour s\'il existe une nouvelle version, la télécharge, '
+                  'puis l\'installe au lancement suivant.'
+              : 'Clairemomix vérifie chaque jour s\'il existe une nouvelle version et vous la signale.',
+          trailing: Switch(value: u.autoEnabled, onChanged: (v) => u.setAuto(v)),
+          children: [
+            InfoLine('Version installée', appVersion),
+            if (u.lastCheck != null) InfoLine('Dernière vérification', formatRelative(u.lastCheck!)),
+            if (u.message != null) InfoLine('État', u.message!),
+            if (u.phase == UpdatePhase.downloading) ...[
+              const SizedBox(height: 6),
+              LinearProgressIndicator(value: u.progress),
+            ],
+            const SizedBox(height: 10),
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              OutlinedButton.icon(
+                onPressed: busy ? null : () => u.check(download: true),
+                icon: busy
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Vérifier maintenant'),
+              ),
+              if (u.phase == UpdatePhase.ready && u.canSelfInstall)
+                FilledButton.icon(
+                  onPressed: () async {
+                    final ok = await confirm(context,
+                        title: 'Installer la version ${u.latest?.version} ?',
+                        message: 'Clairemomix va se fermer quelques secondes puis se relancer. Vos recettes ne sont pas touchées.',
+                        confirmLabel: 'Installer');
+                    if (ok) await u.installNow();
+                  },
+                  icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+                  label: const Text('Installer et relancer'),
+                ),
+              if (u.updateAvailable && !u.canSelfInstall)
+                FilledButton.icon(
+                  onPressed: () => launchUrl(Uri.parse(u.latest!.pageUrl)),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  label: Text('Télécharger la version ${u.latest!.version}'),
+                ),
+            ]),
+            const SizedBox(height: 6),
+            Text('Source : versions publiées sur github.com/$updateRepo. Aucune donnée personnelle n\'est envoyée.',
+                style: t.bodySmall),
+          ],
+        );
+      },
+    );
   }
 }

@@ -3,8 +3,10 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
+import '../../app/update_service.dart';
 import '../../app/shell.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
@@ -29,6 +31,7 @@ class HomeScreen extends ConsumerWidget {
           value: recipesAsync,
           builder: (recipes) => CustomScrollView(slivers: [
             SliverToBoxAdapter(child: PageWidth(child: Padding(padding: EdgeInsets.fromLTRB(pad, 18, pad, 0), child: const _Header()))),
+            SliverToBoxAdapter(child: PageWidth(child: Padding(padding: EdgeInsets.fromLTRB(pad, 0, pad, 0), child: const _UpdateNotice()))),
             SliverToBoxAdapter(
               child: PageWidth(
                 child: Padding(
@@ -504,5 +507,35 @@ class _TodayPlan extends StatelessWidget {
           );
         }),
     ]);
+  }
+}
+
+
+/// Signale une nouvelle version (ou une mise à jour prête à installer).
+class _UpdateNotice extends ConsumerWidget {
+  const _UpdateNotice();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final u = ref.watch(servicesProvider).updates;
+    return ListenableBuilder(
+      listenable: u,
+      builder: (context, _) {
+        if (!u.updateAvailable) return const SizedBox.shrink();
+        final ready = u.phase == UpdatePhase.ready && u.canSelfInstall;
+        if (u.canSelfInstall && !ready) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: InfoBanner(
+            icon: Icons.system_update_alt_rounded,
+            title: 'Nouvelle version ${u.latest!.version} disponible',
+            message: ready ? 'Elle s\'installera au prochain lancement.' : 'Téléchargez-la depuis la page des versions.',
+            trailing: TextButton(
+              onPressed: () => ready ? u.installNow() : launchUrl(Uri.parse(u.latest!.pageUrl)),
+              child: Text(ready ? 'Installer maintenant' : 'Télécharger'),
+            ),
+          ),
+        );
+      },
+    );
   }
 }

@@ -14,7 +14,9 @@ import 'dart:typed_data';
 import '../core/utils/text.dart';
 import '../domain/models.dart';
 import '../domain/recipe_text_parser.dart';
+import '../domain/spoken_recipe_parser.dart';
 import 'ai/ai_provider.dart';
+import 'media/transcriber.dart';
 import 'fetcher.dart';
 import 'html_meta.dart';
 import 'platform.dart';
@@ -35,15 +37,21 @@ class ImportDraft {
   String? categoryHint;
   bool usedAi = false;
 
+  /// Transcription de l'audio de la vidéo, si elle a été faite.
+  String? transcript;
+
   ExtractionStatus get status => recipe.extractionStatus;
 }
 
 typedef ImportProgress = void Function(String step);
 
 class ImportService {
-  ImportService({Fetcher? fetcher, this.ai}) : fetcher = fetcher ?? Fetcher();
+  ImportService({Fetcher? fetcher, this.ai, this.transcriber}) : fetcher = fetcher ?? Fetcher();
   final Fetcher fetcher;
   final AiProvider? ai;
+
+  /// Transcription locale de l'audio (Whisper), si activée par l'utilisateur.
+  final Transcriber? transcriber;
 
   Future<ImportDraft> importUrl(String input, {ImportProgress? onProgress}) async {
     final url = (extractUrl(input) ?? input).trim();
@@ -160,6 +168,7 @@ class ImportService {
         .whereType<String>()
         .join('\n\n');
     if (text.trim().isEmpty) {
+      if (await _transcribe(url, p, c.text, draft, onProgress)) return;
       draft.errorMessage = '${p.label} ne rend pas le texte de cette publication accessible. '
           'Copiez la légende et utilisez « Coller le texte », ou complétez la fiche à la main.';
       return;
@@ -191,6 +200,53 @@ class ImportService {
         }
       }
     }
+
+    // La légende ne contient pas la recette : on écoute la vidéo.
+    if (r.ingredients.length < 2 || r.steps.isEmpty) {
+      await _transcribe(url, p, c.text, draft, onProgress);
+    }
+  }
+
+  /// Transcrit l'audio de la vidéo et en tire la recette. Renvoie vrai si
+  /// la transcription a apporté des ingrédients ou des étapes.
+  Future<bool> _transcribe(String url, SourcePlatform p, String? caption, ImportDraft draft, ImportProgress? onProgress) async {
+    final t = transcriber;
+    if (t == null) {
+      draft.log.add('Transcription audio désactivée : activez-la dans Paramètres → Import et IA pour écouter les vidéos.');
+      return false;
+    }
+    final String transcript;
+    try {
+      transcript = await t.transcribeUrl(url, p, onProgress: onProgress, log: draft.log.add);
+    } catch (e) {
+      draft.log.add('Transcription audio impossible : $e');
+      return false;
+    }
+    draft.transcript = transcript;
+    draft.log.add('Audio de la vidéo transcrit sur cet appareil (${transcript.split(RegExp(r'\s+')).length} mots).');
+    final r = draft.recipe;
+    final before = (r.ingredients.length, r.steps.length);
+    final keepIngredients = r.ingredients;
+    final keepSteps = r.steps;
+
+    if (ai != null) {
+      // L'IA (si activée) structure légende + transcription ensemble.
+      final combined = [if (caption != null && caption.trim().isNotEmpty) caption, 'Transcription de la vidéo :\n$transcript'].join('\n\n');
+      await _structureText(combined, draft, onProgress, keepTitle: r.title.isNotEmpty);
+    } else {
+      onProgress?.call('Analyse de la transcription…');
+      final spoken = parseSpokenRecipe(transcript);
+      if (r.ingredients.length < 2 && spoken.ingredients.length > r.ingredients.length) r.ingredients = spoken.ingredients;
+      if (r.steps.isEmpty && spoken.steps.isNotEmpty) r.steps = spoken.steps;
+      r.servings ??= spoken.servings;
+      draft.warnings.addAll(spoken.warnings);
+    }
+    // Ne jamais perdre ce que la légende avait donné.
+    if (r.ingredients.isEmpty && keepIngredients.isNotEmpty) r.ingredients = keepIngredients;
+    if (r.steps.isEmpty && keepSteps.isNotEmpty) r.steps = keepSteps;
+    r.notes = _appendNote(r.notes, 'Transcription audio de la vidéo :\n$transcript');
+    draft.sourceText = [draft.sourceText, 'Transcription audio :\n$transcript'].whereType<String>().join('\n\n');
+    return r.ingredients.length > before.$1 || r.steps.length > before.$2;
   }
 
   Future<void> _structureText(String text, ImportDraft draft, ImportProgress? onProgress, {bool keepTitle = false}) async {

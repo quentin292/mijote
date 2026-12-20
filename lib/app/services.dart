@@ -4,6 +4,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../import/media/audio_fetcher.dart';
+import '../import/media/transcriber.dart';
+import '../import/media/ytdlp.dart';
+import 'update_service.dart';
 import '../data/backup_service.dart';
 import '../data/db/database.dart';
 import '../data/image_store.dart';
@@ -17,7 +21,7 @@ import 'defaults.dart';
 
 /// Services de l'application, créés une seule fois au démarrage.
 class AppServices {
-  AppServices._(this.dataDir, this.db, this.repo, this.images, this.backup, this.sync);
+  AppServices._(this.dataDir, this.db, this.repo, this.images, this.backup, this.sync, this.ytdlp, this.updates);
 
   final Directory dataDir;
   final AppDatabase db;
@@ -25,6 +29,8 @@ class AppServices {
   final ImageStore images;
   final BackupService backup;
   final SyncController sync;
+  final YtDlpManager ytdlp;
+  final UpdateController updates;
   static const _secure = FlutterSecureStorage();
 
   /// Le coffre sécurisé du système est-il utilisable ? Sous Linux, libsecret
@@ -53,7 +59,9 @@ class AppServices {
     final name = await repo.getSetting('device.name') ?? _defaultDeviceName();
     final engine = SyncEngine(repo: repo, images: images, deviceName: name);
     final sync = SyncController(engine, repo)..enabled = (await repo.getSetting('sync.enabled')) != '0';
-    return AppServices._(dataDir, db, repo, images, backup, sync);
+    final ytdlp = YtDlpManager(Directory(p.join(dataDir.path, 'outils')));
+    final updates = UpdateController(repo, Directory(p.join(dataDir.path, 'mises-a-jour')), ytdlp);
+    return AppServices._(dataDir, db, repo, images, backup, sync, ytdlp, updates);
   }
 
   static String _defaultDeviceName() {
@@ -111,13 +119,36 @@ class AppServices {
     }
   }
 
+  // ----------------------------------------------- Transcription audio
+
+  Future<TranscriptionSettings> loadTranscriptionSettings() async => TranscriptionSettings(
+        enabled: (await repo.getSetting('transcription.enabled')) == '1',
+        model: TranscriptionModel.fromName(await repo.getSetting('transcription.model')),
+        language: (await repo.getSetting('transcription.lang')) ?? 'fr',
+      );
+
+  Future<void> saveTranscriptionSettings(TranscriptionSettings t) async {
+    await repo.setSetting('transcription.enabled', t.enabled ? '1' : '0');
+    await repo.setSetting('transcription.model', t.model.name);
+    await repo.setSetting('transcription.lang', t.language);
+  }
+
+  Transcriber transcriber(TranscriptionSettings t) => Transcriber(t, AudioFetcher(ytdlp: ytdlp));
+
   Future<ImportService> importer() async {
     final cfg = await loadAiConfig();
-    return ImportService(ai: AiProvider.fromConfig(cfg));
+    final t = await loadTranscriptionSettings();
+    Transcriber? tr;
+    if (t.enabled && Transcriber.supported) {
+      final candidate = transcriber(t);
+      if (await candidate.isModelReady(t.model)) tr = candidate;
+    }
+    return ImportService(ai: AiProvider.fromConfig(cfg), transcriber: tr);
   }
 
   Future<void> dispose() async {
     sync.dispose();
+    updates.dispose();
     await repo.dispose();
     await db.close();
   }

@@ -1,0 +1,235 @@
+/// Mises à jour automatiques de Clairemomix et de ses outils.
+///
+/// - L'application consulte les versions publiées sur GitHub
+///   (dépôt public quentin292/mijote) une fois par jour.
+/// - Windows : l'installateur est téléchargé en arrière-plan puis installé
+///   en silence au lancement suivant (ou tout de suite sur demande).
+/// - macOS, iPhone, Android : l'application signale la nouvelle version et
+///   ouvre la page de téléchargement (ces systèmes interdisent à une app de
+///   se remplacer elle-même hors magasin).
+/// - yt-dlp (outil de récupération des vidéos) est tenu à jour chaque semaine.
+/// Aucune donnée personnelle n'est envoyée : ce sont de simples lectures
+/// publiques de GitHub.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+
+import '../data/repository.dart';
+import '../import/media/ytdlp.dart';
+import 'version.dart';
+
+const updateRepo = 'quentin292/mijote';
+
+class ReleaseInfo {
+  ReleaseInfo(this.version, this.pageUrl, this.notes, this.windowsInstaller);
+  final String version;
+  final String pageUrl;
+  final String notes;
+  final Uri? windowsInstaller;
+}
+
+enum UpdatePhase { idle, checking, downloading, ready, upToDate, error }
+
+/// Compare deux versions « 1.2.3 ». Renvoie > 0 si [a] est plus récente.
+int compareVersions(String a, String b) {
+  List<int> parts(String v) =>
+      v.replaceFirst(RegExp(r'^v'), '').split(RegExp(r'[.+-]')).take(3).map((e) => int.tryParse(e) ?? 0).toList();
+  final x = parts(a), y = parts(b);
+  for (var i = 0; i < 3; i++) {
+    final d = (i < x.length ? x[i] : 0) - (i < y.length ? y[i] : 0);
+    if (d != 0) return d;
+  }
+  return 0;
+}
+
+class UpdateController extends ChangeNotifier {
+  UpdateController(this.repo, this.dir, this.ytdlp, {http.Client? client}) : _client = client ?? http.Client();
+
+  final AppRepository repo;
+  final Directory dir;
+  final YtDlpManager ytdlp;
+  final http.Client _client;
+
+  UpdatePhase phase = UpdatePhase.idle;
+  ReleaseInfo? latest;
+  String? message;
+  double? progress;
+  DateTime? lastCheck;
+  bool autoEnabled = true;
+  Timer? _timer;
+
+  bool get canSelfInstall => Platform.isWindows;
+  bool get updateAvailable => latest != null && compareVersions(latest!.version, appVersion) > 0;
+
+  File _installerFor(String version) => File(p.join(dir.path, 'Clairemomix-$version-Installation.exe'));
+
+  /// Au démarrage : installe une mise à jour déjà téléchargée, puis planifie
+  /// les vérifications. Renvoie vrai si l'application va être relancée.
+  Future<bool> startup() async {
+    autoEnabled = (await repo.getSetting('update.auto')) != '0';
+    final last = await repo.getSetting('update.lastCheck');
+    lastCheck = last == null ? null : DateTime.tryParse(last);
+    if (autoEnabled && canSelfInstall) {
+      final pending = await repo.getSetting('update.pending');
+      if (pending != null && compareVersions(pending, appVersion) > 0 && _installerFor(pending).existsSync()) {
+        await installNow(pending);
+        return true;
+      }
+    }
+    await _cleanupOld();
+    if (autoEnabled) {
+      _timer = Timer(const Duration(seconds: 20), _autoTick);
+    }
+    return false;
+  }
+
+  Future<void> setAuto(bool v) async {
+    autoEnabled = v;
+    await repo.setSetting('update.auto', v ? '1' : '0');
+    _timer?.cancel();
+    if (v) _timer = Timer(const Duration(seconds: 5), _autoTick);
+    notifyListeners();
+  }
+
+  Future<void> _autoTick() async {
+    try {
+      if (lastCheck == null || DateTime.now().difference(lastCheck!) > const Duration(hours: 20)) {
+        await check(download: true);
+      }
+      await _updateYtDlpWeekly();
+    } catch (e) {
+      debugPrint('Mise à jour automatique : $e');
+    }
+    _timer = Timer(const Duration(hours: 6), _autoTick);
+  }
+
+  /// Interroge GitHub. Si [download] et Windows, télécharge l'installateur.
+  Future<void> check({bool download = false}) async {
+    phase = UpdatePhase.checking;
+    message = null;
+    notifyListeners();
+    try {
+      final res = await _client.get(Uri.parse('https://api.github.com/repos/$updateRepo/releases/latest'),
+          headers: {'Accept': 'application/vnd.github+json', 'User-Agent': 'Clairemomix'}).timeout(const Duration(seconds: 20));
+      lastCheck = DateTime.now();
+      await repo.setSetting('update.lastCheck', lastCheck!.toIso8601String());
+      if (res.statusCode == 404) {
+        phase = UpdatePhase.upToDate;
+        message = 'Aucune version publiée pour l\'instant.';
+        notifyListeners();
+        return;
+      }
+      if (res.statusCode != 200) throw HttpException('GitHub a répondu ${res.statusCode}');
+      final j = jsonDecode(res.body) as Map<String, dynamic>;
+      final tag = (j['tag_name'] as String? ?? '').replaceFirst(RegExp(r'^v'), '');
+      Uri? exe;
+      for (final a in (j['assets'] as List? ?? const [])) {
+        final name = (a as Map)['name'] as String? ?? '';
+        if (name.endsWith('-Windows-Installation.exe')) exe = Uri.parse(a['browser_download_url'] as String);
+      }
+      latest = ReleaseInfo(tag, j['html_url'] as String? ?? 'https://github.com/$updateRepo/releases', j['body'] as String? ?? '', exe);
+      if (!updateAvailable) {
+        phase = UpdatePhase.upToDate;
+        message = 'Clairemomix est à jour (version $appVersion).';
+      } else if (download && canSelfInstall && exe != null) {
+        await _download(latest!);
+      } else {
+        phase = UpdatePhase.idle;
+        message = 'La version ${latest!.version} est disponible.';
+      }
+    } catch (e) {
+      phase = UpdatePhase.error;
+      message = 'Vérification impossible : $e';
+    }
+    notifyListeners();
+  }
+
+  Future<void> _download(ReleaseInfo r) async {
+    final target = _installerFor(r.version);
+    if (target.existsSync() && target.lengthSync() > 1024 * 1024) {
+      phase = UpdatePhase.ready;
+      await repo.setSetting('update.pending', r.version);
+      return;
+    }
+    phase = UpdatePhase.downloading;
+    progress = 0;
+    notifyListeners();
+    await dir.create(recursive: true);
+    final tmp = File('${target.path}.download');
+    final res = await _client.send(http.Request('GET', r.windowsInstaller!)..headers['User-Agent'] = 'Clairemomix');
+    if (res.statusCode != 200) throw HttpException('téléchargement refusé (${res.statusCode})');
+    final total = res.contentLength ?? 0;
+    var n = 0;
+    final sink = tmp.openWrite();
+    try {
+      await for (final c in res.stream) {
+        sink.add(c);
+        n += c.length;
+        if (total > 0) {
+          progress = n / total;
+          notifyListeners();
+        }
+      }
+    } finally {
+      await sink.close();
+    }
+    if (total > 0 && n != total) {
+      await tmp.delete();
+      throw HttpException('téléchargement incomplet');
+    }
+    await tmp.rename(target.path);
+    await repo.setSetting('update.pending', r.version);
+    phase = UpdatePhase.ready;
+    progress = null;
+    message = 'La version ${r.version} est prête : elle s\'installera au prochain lancement.';
+  }
+
+  /// Lance l'installateur en silence et ferme l'application ; il la relance
+  /// une fois la mise à jour terminée.
+  Future<void> installNow([String? version]) async {
+    final v = version ?? latest?.version;
+    if (v == null || !canSelfInstall) return;
+    final exe = _installerFor(v);
+    if (!exe.existsSync()) return;
+    await repo.setSetting('update.pending', '');
+    await Process.start(exe.path, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS'],
+        mode: ProcessStartMode.detached);
+    exit(0);
+  }
+
+  Future<void> _cleanupOld() async {
+    if (!dir.existsSync()) return;
+    for (final f in dir.listSync().whereType<File>()) {
+      final m = RegExp(r'Clairemomix-(.+)-Installation\.exe').firstMatch(p.basename(f.path));
+      if (m != null && compareVersions(m.group(1)!, appVersion) <= 0) {
+        try {
+          f.deleteSync();
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<void> _updateYtDlpWeekly() async {
+    if (!ytdlp.isInstalled) return;
+    final last = DateTime.tryParse(await repo.getSetting('ytdlp.lastUpdate') ?? '');
+    if (last != null && DateTime.now().difference(last) < const Duration(days: 7)) return;
+    try {
+      await ytdlp.updateIfNeeded();
+      await repo.setSetting('ytdlp.lastUpdate', DateTime.now().toIso8601String());
+    } catch (e) {
+      debugPrint('Mise à jour de yt-dlp : $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}

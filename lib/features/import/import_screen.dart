@@ -306,7 +306,8 @@ class _HowItWorks extends ConsumerWidget {
         Text('Comment ça marche', style: t.titleMedium),
         const SizedBox(height: 14),
         item(Icons.travel_explore_rounded, 'Lecture des informations publiques',
-            'Données structurées des sites de cuisine, légendes et descriptions publiques, sous-titres YouTube.'),
+            'Données structurées des sites de cuisine, légendes et descriptions publiques, sous-titres YouTube, '
+                'et si besoin l\'audio de la vidéo transcrit sur cet appareil (à activer dans Paramètres).'),
         item(Icons.fact_check_outlined, 'Rien n\'est inventé',
             'Les éléments introuvables restent vides et les éléments douteux sont signalés pour vérification.'),
         item(
@@ -316,7 +317,7 @@ class _HowItWorks extends ConsumerWidget {
               ? 'Le texte public de la recette est envoyé au fournisseur d\'IA configuré dans les paramètres.'
               : 'Aucune IA ni clé API : le texte est analysé sur votre appareil.',
         ),
-        Text('Instagram et Facebook masquent souvent leurs contenus aux applications : utilisez alors « Coller le texte ».',
+        Text('Instagram et Facebook masquent souvent leurs contenus : activez la transcription audio et yt-dlp, ou utilisez « Coller le texte ».',
             style: t.bodySmall?.copyWith(color: MijoteColors.honey)),
       ]),
     );

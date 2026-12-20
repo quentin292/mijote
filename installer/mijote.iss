@@ -18,9 +18,9 @@ AppPublisher=Clairemomix
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
-; Installation possible sans droits administrateur (pour l'utilisateur courant)
+; Installation pour l'utilisateur courant, sans droits administrateur : les mises à jour
+; automatiques s'installent en silence, sans demande d'autorisation.
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\build\installer
@@ -50,6 +50,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 ; Autorise la synchronisation locale (réseau privé uniquement) quand l'installation a les droits administrateur.
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Clairemomix (synchronisation locale)"" dir=in action=allow program=""{app}\{#AppExe}"" profile=private enable=yes"; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{app}\{#AppExe}"; Description: "Lancer Clairemomix"; Flags: nowait postinstall skipifsilent
+; Mise à jour automatique (installation silencieuse) : relance l'application.
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Clairemomix (synchronisation locale)"""; Flags: runhidden; Check: IsAdminInstallMode; RunOnceId: "ClairemomixFirewall"

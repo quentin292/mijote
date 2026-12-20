@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../core/widgets/common.dart';
 import '../../import/ai/ai_provider.dart';
 import 'settings_widgets.dart';
+import 'transcription_section.dart';
 
 /// Réglages d'import : analyse locale (par défaut) ou IA optionnelle.
 class AiSection extends ConsumerStatefulWidget {
@@ -119,11 +120,11 @@ class _AiSectionState extends ConsumerState<AiSection> {
               'Aucune clé API n\'est nécessaire.', icon: Icons.lock_outline_rounded),
           HelpText('Clairemomix n\'invente jamais d\'ingrédient ni de quantité : ce qui est incertain est signalé '
               'pour que vous le vérifiiez avant d\'enregistrer.'),
-          HelpText('Limites : le contenu parlé d\'une vidéo n\'est pas transcrit (seuls la légende, la description '
-              'et les sous-titres publiés sont lus). Instagram et Facebook limitent l\'accès aux publications : '
-              'si rien n\'est trouvé, collez le texte de la légende.'),
+          HelpText('Si la légende ne contient pas la recette, la transcription audio (ci-dessous) peut écouter la vidéo. '
+              'Instagram et Facebook limitent l\'accès aux publications : installez yt-dlp, ou collez le texte de la légende.'),
         ],
       ),
+      const TranscriptionSection(),
       SettingsCard(
         title: 'Assistant IA (facultatif)',
         subtitle: 'Une IA peut aider à structurer un texte de recette désordonné. Elle n\'est utilisée que si vous l\'activez ici.',

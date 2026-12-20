@@ -41,6 +41,10 @@ class _BootstrapState extends State<_Bootstrap> {
       setState(() => _services = s);
       unawaited(s.backup.autoBackupIfDue().catchError((Object e) => debugPrint('Sauvegarde auto : $e')));
       if (s.sync.enabled) unawaited(s.sync.start());
+      unawaited(s.updates.startup().catchError((Object e) {
+        debugPrint('Mises à jour : $e');
+        return false;
+      }));
     } catch (e, st) {
       debugPrint('$e\n$st');
       setState(() => _error = e);

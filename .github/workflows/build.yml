@@ -25,6 +25,12 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Versions cohérentes (pubspec / application / tag)
+        run: |
+          PUB=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          APP=$(grep -o "'[0-9.]*'" lib/app/version.dart | tr -d "'")
+          test "$PUB" = "$APP" || { echo "pubspec $PUB ≠ version.dart $APP"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then test "v$PUB" = "${GITHUB_REF#refs/tags/}" || { echo "tag ≠ $PUB"; exit 1; }; fi
       - run: dart analyze lib test
       - run: flutter test
 
