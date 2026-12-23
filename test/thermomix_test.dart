@@ -25,15 +25,15 @@ void main() {
     expect(s.toRecipeStep().uncertain, isFalse);
   });
 
-  test('mijoter : durée de la recette, 100 °C suggérés, vitesse vide', () {
+  test('mijoter : durée de la recette, 100 °C et vitesse douce suggérés', () {
     final s = _one('Laisser mijoter 20 minutes.');
     expect(s.time!.origin, TmOrigin.recipe);
     expect(s.heat!.origin, TmOrigin.suggestion);
-    expect(s.speed, isNull);
-    expect(s.status, TmStatus.toComplete);
+    expect(s.speed!.origin, TmOrigin.suggestion);
+    expect(s.status, TmStatus.ready);
     expect(
       s.settingsLine,
-      '20 min / 100 °C (suggestion) / à compléter : vitesse',
+      '20 min / 100 °C (suggestion) / vitesse 1–2 (suggestion)',
     );
     expect(s.toRecipeStep().uncertain, isTrue);
   });
@@ -140,6 +140,45 @@ void main() {
     expect(findDurations('Cuire 1,5 h'), isEmpty);
   });
 
+  test('fondre, fouetter, rissoler : repères du guide Vorwerk 2023', () {
+    String? set(String step) => _one(step).settingsLine;
+    expect(
+      set('Faire fondre le chocolat noir 5 min.'),
+      '5 min / 50 °C (suggestion) / vitesse 1 (suggestion)',
+    );
+    expect(
+      set('Faire fondre le beurre 3 min.'),
+      '3 min / 55 °C (suggestion) / vitesse 2 (suggestion)',
+    );
+    expect(
+      set('Faire revenir les légumes 4 min.'),
+      '4 min / 120 °C (suggestion) / vitesse 1 (suggestion)',
+    );
+    expect(
+      set('Monter les blancs en neige.'),
+      'vitesse 3,5 (suggestion) / à compléter : durée',
+    );
+    expect(set('Hacher le persil.'), contains('3 s'));
+    expect(set('Hacher la ciboulette.'), contains('à compléter : durée'));
+  });
+
+  test('le réglage Varoma devient le mode Vapeur du TM7', () {
+    expect('${TmHeat.parse('Varoma')}', 'mode Vapeur');
+    expect(TmHeat.parse('mode Vapeur')!.varoma, isTrue);
+  });
+
+  test('toute suggestion respecte les limites du TM7', () {
+    for (final text in [
+      'Mixer.', 'Pétrir la pâte.', 'Mijoter.', 'Faire frémir le lait.', //
+      'Chauffer sans bouillir.', 'Faire réduire la sauce.', 'Rissoler.',
+      'Cuire à la vapeur.', 'Fouetter la crème.', 'Mélanger délicatement.',
+      'Faire fondre le chocolat et le beurre.', 'Râper le parmesan.',
+    ]) {
+      expect(_one(text).problems, isEmpty, reason: text);
+      expect(_one(text).usesMachine, isTrue, reason: text);
+    }
+  });
+
   test('négations et noms ne déclenchent pas de réglage', () {
     expect(
       _one('Chauffer le lait sans faire bouillir.').heat!.value.celsius,
@@ -177,7 +216,7 @@ void main() {
   test('vapeur, pétrissage, mélange délicat', () {
     expect(
       _one('Cuire à la vapeur 15 min.').settingsLine,
-      '15 min / Varoma (suggestion) / vitesse 1 (suggestion)',
+      '15 min / mode Vapeur (suggestion) / vitesse 1 (suggestion)',
     );
     expect('${_one('Pétrir 3 min.').speed!.value}', 'mode pétrissage');
     expect(

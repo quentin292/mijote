@@ -60,7 +60,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 - **Instagram et Facebook** bloquent souvent la lecture des publications sans compte connecté. Avec yt-dlp (sur ordinateur) l'audio reste souvent récupérable ; sinon Clairemomix le dit, garde le lien, et propose de coller la légende.
 - **Transcription sur iPhone** : fonctionne pour YouTube et TikTok ; Instagram et Facebook demandent yt-dlp, qui n'existe que sur ordinateur.
 - **Menu Partager sur iPhone** : il nécessite une extension iOS native à créer dans Xcode. En attendant : copiez le lien puis ouvrez Clairemomix (il propose automatiquement le lien copié), ou utilisez un raccourci iOS qui ouvre `mijote://importer?url=<lien>`. Sur Android, Clairemomix apparaît directement dans le menu Partager.
-- **Adaptation Thermomix** : non officielle, sans lien avec Vorwerk et non certifiée. Les valeurs « suggestion » sont des repères généraux publiés par Vorwerk en 2021, avant le TM7 : à vérifier avant de cuisiner. Ce que l'application ne sait pas régler reste vide ou signalé « hors Thermomix » / « non convertie ». Rien n'est envoyé à Cookidoo ni à l'appareil.
+- **Adaptation Thermomix** : non officielle, sans lien avec Vorwerk et non certifiée. Les valeurs « suggestion » combinent des repères Vorwerk par aliment (2021 et 2023, avant le TM7) et les limites du TM7 (manuel de 2025) : à vérifier avant de cuisiner. Ce que l'application ne sait pas régler reste vide ou signalé « hors Thermomix » / « non convertie ». Rien n'est envoyé à Cookidoo ni à l'appareil.
 
 ---
 

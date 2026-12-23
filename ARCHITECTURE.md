@@ -58,7 +58,7 @@ Principe : **aucune invention**. Ce qui n'est pas trouvé reste vide ; ce qui es
 
 ## Adaptation Thermomix TM7
 
-`lib/domain/thermomix.dart` (pur Dart, sans IA ni réseau) découpe chaque étape en actions, reprend les réglages écrits dans la recette, puis complète avec une table de repères Vorwerk quand l'action, l'aliment et le poids correspondent. Chaque valeur garde sa provenance (`TmOrigin` : recette, suggestion, suggestion IA, saisi). Sans correspondance, la valeur reste vide. `ThermomixStep.problems` refuse les réglages hors limites du mode manuel.
+`lib/domain/thermomix.dart` (pur Dart, sans IA ni réseau) découpe chaque étape en actions, reprend les réglages écrits dans la recette, puis complète avec des repères Vorwerk (2021 et 2023) quand l'action, l'aliment et le poids correspondent, dans les limites du manuel TM7 (2025). Les sources sont citées en tête du fichier. Chaque valeur garde sa provenance (`TmOrigin` : recette, suggestion, suggestion IA, saisi). Sans correspondance, la valeur reste vide. `ThermomixStep.problems` refuse les réglages hors limites du mode manuel.
 
 `lib/features/thermomix/` est l'écran de relecture. L'enregistrement crée une recette séparée (nouveaux identifiants, étiquette « Thermomix ») ; les réglages sont écrits dans le texte de l'étape, donc sans changement de la base ni de la synchronisation.
 

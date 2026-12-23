@@ -6,8 +6,15 @@
 /// étiqueté « suggestion » ; le reste est laissé vide et signalé. Aucun
 /// ingrédient, aucune quantité et aucune étape ne sont ajoutés.
 ///
-/// Repères : « Tableaux de ressources » du centre d'aide Vorwerk (2021) et
-/// mode d'emploi du TM7 (2025). Non affilié à Vorwerk, non certifié.
+/// Deux familles de sources Vorwerk se complètent :
+/// - les repères par aliment et par geste : « Tableaux de ressources » du
+///   centre d'aide (2021) et guide « adapter vos recettes » (mars 2023),
+///   antérieurs au TM7 ;
+/// - ce que le TM7 permet : manuel d'utilisation (avril 2025), centre d'aide
+///   (octobre 2025) et pages « TM7, TM6, TM5 » du site (vitesse douce 1 à 2,
+///   37 à 120 °C, mode Vapeur à la place du réglage Varoma).
+/// Vorwerk déclare les recettes TM5 et TM6 compatibles avec le TM7. En cas de
+/// désaccord, la limite du TM7 l'emporte. Non affilié à Vorwerk, non certifié.
 library;
 
 import '../core/utils/text.dart';
@@ -75,7 +82,8 @@ class TmDuration {
   }
 }
 
-/// Température en °C (éventuellement une plage) ou réglage Varoma.
+/// Température en °C (éventuellement une plage) ou mode Vapeur, qui remplace
+/// le réglage Varoma sur le TM7.
 class TmHeat {
   const TmHeat(int this.celsius, [this.maxCelsius]) : varoma = false;
   const TmHeat.steam() : celsius = null, maxCelsius = null, varoma = true;
@@ -83,18 +91,20 @@ class TmHeat {
   final int? maxCelsius;
   final bool varoma;
 
-  /// Plage du mode manuel. Le TM7 atteint 160 °C, mais pas en mode manuel.
+  /// Plage du mode manuel. Seul le mode Rissoler du TM7 atteint 160 °C.
   static const minManual = 37;
   static const maxManual = 120;
 
   @override
   String toString() => varoma
-      ? 'Varoma'
+      ? 'mode Vapeur'
       : '$celsius${maxCelsius == null ? '' : '–$maxCelsius'} °C';
 
   static TmHeat? parse(String text) {
     final s = foldText(text).trim();
-    if (s == 'varoma') return const TmHeat.steam();
+    if (RegExp(r'^(?:mode )?(?:vapeur|varoma)$').hasMatch(s)) {
+      return const TmHeat.steam();
+    }
     final m = RegExp(
       r'^(\d{2,3})(?:\s*[-–a]\s*(\d{2,3}))?\s*(?:°\s*c?|degres?)?$',
     ).firstMatch(s);
@@ -469,19 +479,30 @@ final _cook = _verb(
   r'\bcuire\b|\bcuisez\b|^cuis\b|\b(?:poursuivre|poursuivez|prolonger|prolongez) la cuisson\b|\bsuer\b|\bcompoter\b|\bconfire\b',
 );
 final _emulsify = _verb('emulsionn', r'\bmonter\b.*\bmayonnaise\b');
-final _whip = _verb('fouett', r'\bbattre\b|\bbattez\b|^bats\b|\ben neige\b');
+final _whip = _verb(
+  'fouett',
+  r'\bbattre\b|\bbattez\b|^bats\b|\b(?:monter|montez|monte) .*\bneige\b',
+);
 final _mix = _verb('melang|incorpor|remu', r'\bmelangeons\b');
 final _delicate = RegExp(
   r'\bdelicatement\b|\bsans (?:les )?(?:ecraser|casser)',
 );
 
-ThermomixStep? _heat(TmHeat? suggested, [List<String>? hints]) => ThermomixStep(
+ThermomixStep? _heat(
+  TmHeat? suggested, {
+  TmSpeed? speed,
+  List<String>? hints,
+}) => ThermomixStep(
   text: '',
   usesMachine: true,
   needsHeat: true,
   heat: suggested == null ? null : TmValue(suggested, TmOrigin.suggestion),
+  speed: speed == null ? null : TmValue(speed, TmOrigin.suggestion),
   hints: hints,
 );
+
+/// Remuer doucement : vitesse 1 à 2 (page Vorwerk TM7, TM6, TM5).
+const _softStir = TmSpeed(1, 2);
 
 /// « sans mixer », « ne pas remuer » : ce n'est pas l'action demandée.
 final _negated = RegExp(
@@ -491,7 +512,12 @@ final _negated = RegExp(
 /// Réglages suggérés pour l'action trouvée dans [f] (texte replié).
 ThermomixStep? _suggest(String action, List<Ingredient> ingredients) {
   TmValue<T> s<T>(T v) => TmValue(v, TmOrigin.suggestion);
-  if (_gentle.hasMatch(action)) return _heat(const TmHeat(80, 95));
+  if (RegExp(r'\bfremir\b').hasMatch(action)) {
+    return _heat(const TmHeat(98), speed: _softStir);
+  }
+  if (_gentle.hasMatch(action)) {
+    return _heat(const TmHeat(80, 95), speed: _softStir);
+  }
   final f = action.replaceAll(_negated, ' ');
   if (_steam.hasMatch(f)) {
     return ThermomixStep(
@@ -511,6 +537,12 @@ ThermomixStep? _suggest(String action, List<Ingredient> ingredients) {
       text: '',
       usesMachine: true,
       speed: s(TmSpeed.kneading),
+      hints: [
+        f.contains('brioche')
+            ? 'Repère Vorwerk : 5 à 15 min pour une brioche.'
+            : 'Repère Vorwerk : 2 à 5 min pour un pain, une pizza ou une pâte '
+                  'brisée, 5 à 15 min pour une brioche.',
+      ],
     );
   }
   if (_blend.hasMatch(f)) {
@@ -525,9 +557,20 @@ ThermomixStep? _suggest(String action, List<Ingredient> ingredients) {
     );
   }
   if (_chop.hasMatch(f)) return _suggestChop(f, ingredients);
-  if (_saute.hasMatch(f)) return _heat(const TmHeat(120));
-  if (_boil.hasMatch(f)) return _heat(const TmHeat(100));
-  if (_melt.hasMatch(f)) return _heat(const TmHeat(37, 55));
+  if (_saute.hasMatch(f)) {
+    return _heat(
+      const TmHeat(120),
+      speed: const TmSpeed(1),
+      hints: [
+        'Repère Vorwerk : 3 à 4 min avec une matière grasse. Pour colorer '
+            'davantage, le mode Rissoler du TM7 monte à 160 °C.',
+      ],
+    );
+  }
+  if (_boil.hasMatch(f)) {
+    return _heat(const TmHeat(100), speed: _softStir);
+  }
+  if (_melt.hasMatch(f)) return _suggestMelt(f);
   if (_reduce.hasMatch(f)) return _heat(const TmHeat(105, 115));
   if (_cook.hasMatch(f)) return _heat(null);
   if (_emulsify.hasMatch(f)) {
@@ -541,18 +584,46 @@ ThermomixStep? _suggest(String action, List<Ingredient> ingredients) {
     return ThermomixStep(
       text: '',
       usesMachine: true,
-      hints: ['Avec le fouet papillon : vitesse 4 au maximum.'],
+      speed: RegExp(r'\bneige\b|\bblancs?\b').hasMatch(f)
+          ? s(const TmSpeed(3.5))
+          : (RegExp(r'\bcreme\b').hasMatch(f) ? s(const TmSpeed(3)) : null),
+      hints: [
+        'Avec le fouet papillon : vitesse 4 au maximum. Surveillez, la durée '
+            'dépend de la quantité.',
+      ],
     );
   }
   if (_mix.hasMatch(f)) {
     return ThermomixStep(
       text: '',
       usesMachine: true,
-      speed: s(const TmSpeed(1, 3)),
+      speed: s(_softStir),
       reverse: _delicate.hasMatch(f) ? s(true) : null,
     );
   }
   return null;
+}
+
+ThermomixStep? _suggestMelt(String f) {
+  final chocolate = f.contains('chocolat');
+  final butter = RegExp(r'\bbeurre\b').hasMatch(f);
+  if (chocolate && butter) return _heat(const TmHeat(50, 55));
+  if (chocolate) {
+    final white = f.contains('chocolat blanc');
+    return _heat(
+      TmHeat(white ? 45 : 50),
+      speed: const TmSpeed(1),
+      hints: ['Repère Vorwerk : ${white ? 4 : 5} min, selon la quantité.'],
+    );
+  }
+  if (butter) {
+    return _heat(
+      const TmHeat(55),
+      speed: const TmSpeed(2),
+      hints: ['Repère Vorwerk : 3 min en morceaux, selon la quantité.'],
+    );
+  }
+  return _heat(const TmHeat(37, 55));
 }
 
 // ----------------------------------------------------- Hacher, râper, moudre
@@ -576,6 +647,12 @@ class _Food {
   final _Food? fine;
 }
 
+const _herbs = _Food(
+  r'persil|basilic|coriandre|ciboulette|menthe|aneth|herbes',
+  6,
+  [_Cut(5, 5, 3, 4), _Cut(10, 25, 4, 6), _Cut(30, 40, 5, 9)],
+);
+
 const _foods = <_Food>[
   _Food(r'oignons?', 5, [
     _Cut(30, 70, 3, 4),
@@ -583,11 +660,7 @@ const _foods = <_Food>[
     _Cut(220, 350, 4, 5),
     _Cut(400, 500, 5, 6),
   ]),
-  _Food(r'persil|basilic|coriandre|ciboulette|menthe|aneth|herbes', 6, [
-    _Cut(5, 5, 3, 4),
-    _Cut(10, 25, 4, 6),
-    _Cut(30, 40, 5, 9),
-  ]),
+  _herbs,
   _Food(r'carottes?', 5, [
     _Cut(100, 180, 3, 4),
     _Cut(200, 450, 4, 6),
@@ -659,7 +732,14 @@ ThermomixStep _suggestChop(String f, List<Ingredient> ingredients) {
   final cut = grams == null
       ? null
       : rule.cuts.where((c) => grams >= c.minG && grams <= c.maxG).firstOrNull;
-  if (cut != null) {
+  if (grams == null &&
+      !partial &&
+      food == _herbs &&
+      !f.contains('ciboulette')) {
+    step.time = s(const TmDuration(3));
+    step.speed = s(const TmSpeed(7));
+    step.hints.add('Herbes et bol bien secs.');
+  } else if (cut != null) {
     step.time = s(TmDuration(cut.sec, cut.maxSec));
   } else {
     final refs = [
@@ -731,7 +811,9 @@ ThermomixStep _convertAction(String text, List<Ingredient> ingredients) {
     if ((b ?? a) > TmHeat.maxManual) {
       return ThermomixStep(
         text: text,
-        reason: '${b ?? a} °C dépasse le mode manuel (${TmHeat.maxManual} °C)',
+        reason:
+            '${b ?? a} °C dépasse le mode manuel (${TmHeat.maxManual} °C) ; '
+            'le mode Rissoler du TM7 monte à 160 °C',
       );
     }
     if (a < TmHeat.minManual) {
@@ -748,6 +830,7 @@ ThermomixStep _convertAction(String text, List<Ingredient> ingredients) {
 
   if (turbo) {
     step.speed = const TmValue(TmSpeed.turbo, TmOrigin.recipe);
+    step.hints.add('Turbo indisponible si le bol dépasse 60 °C.');
   } else if (speeds.length == 1) {
     double n(String v) => double.parse(v.replaceAll(',', '.'));
     final m = speeds.single;

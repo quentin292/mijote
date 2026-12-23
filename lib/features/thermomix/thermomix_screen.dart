@@ -189,9 +189,10 @@ class _ReviewState extends ConsumerState<_Review> {
                       title: 'À vérifier avant de cuisiner',
                       message:
                           'Les valeurs « recette » sont écrites dans votre '
-                          'recette. Les « suggestions » sont des repères '
-                          'généraux publiés par Vorwerk avant le TM7 : '
-                          'contrôlez-les. Le reste est laissé vide. '
+                          'recette. Les « suggestions » combinent les repères '
+                          'Vorwerk de 2021 et 2023 et les limites du manuel '
+                          'TM7 de 2025 : contrôlez-les. Le reste est laissé '
+                          'vide. '
                           'Adaptation non officielle, sans lien avec Vorwerk '
                           'et non certifiée.',
                     ),

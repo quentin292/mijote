@@ -94,7 +94,7 @@ void main() {
   testWidgets('relire, compléter et enregistrer une copie', (tester) async {
     await open(tester);
     expect(find.text('Hors Thermomix'), findsOneWidget);
-    expect(find.text('suggestion'), findsNWidgets(3));
+    expect(find.text('suggestion'), findsNWidgets(4));
     expect(find.text('recette'), findsOneWidget);
 
     await tester.enterText(field('Vitesse', 1), '1');
