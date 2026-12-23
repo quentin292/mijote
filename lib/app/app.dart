@@ -86,11 +86,12 @@ class _MijoteAppState extends ConsumerState<MijoteApp> with WidgetsBindingObserv
   @override
   Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider);
+    final palette = ref.watch(paletteProvider);
     return MaterialApp.router(
       title: 'Clairemomix',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: buildTheme(Brightness.light, palette),
+      darkTheme: buildTheme(Brightness.dark, palette),
       themeMode: mode,
       themeAnimationDuration: const Duration(milliseconds: 250),
       routerConfig: appRouter,

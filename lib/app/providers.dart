@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme/app_palette.dart';
 import '../data/db/database.dart';
 import '../domain/models.dart';
 import '../domain/search.dart';
@@ -42,6 +43,12 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
     'dark' => ThemeMode.dark,
     _ => ThemeMode.system,
   };
+});
+
+/// Palette de couleurs choisie sur cet appareil (réglage local, non synchronisé).
+final paletteProvider = Provider<AppPalette>((ref) {
+  final s = ref.watch(settingsProvider).value ?? const {};
+  return AppPalette.fromName(s['ui.palette']);
 });
 
 /// Recettes indexées par identifiant (non supprimées).

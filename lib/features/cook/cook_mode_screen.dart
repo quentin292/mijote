@@ -20,7 +20,7 @@ class CookModeScreen extends ConsumerStatefulWidget {
   ConsumerState<CookModeScreen> createState() => _CookModeScreenState();
 }
 
-class _CookModeScreenState extends ConsumerState<CookModeScreen> {
+class _CookModeScreenState extends ConsumerState<CookModeScreen> with WidgetsBindingObserver {
   final _pages = PageController();
   final _focus = FocusNode();
   int _index = 0;
@@ -32,11 +32,35 @@ class _CookModeScreenState extends ConsumerState<CookModeScreen> {
   @override
   void initState() {
     super.initState();
-    WakelockPlus.enable().catchError((_) => setState(() => _wakeOk = false));
+    WidgetsBinding.instance.addObserver(this);
+    _keepAwake();
+  }
+
+  /// Garde l'écran allumé tant que le mode cuisine est affiché.
+  Future<void> _keepAwake() async {
+    var ok = true;
+    try {
+      await WakelockPlus.enable();
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) {
+      // L'écran a été quitté pendant l'activation : ne pas laisser le verrou.
+      WakelockPlus.disable().catchError((_) {});
+      return;
+    }
+    if (ok != _wakeOk) setState(() => _wakeOk = ok);
+  }
+
+  /// Le système peut lever le verrou en arrière-plan : on le repose au retour.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _keepAwake();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     WakelockPlus.disable().catchError((_) {});
     _pages.dispose();
     _focus.dispose();

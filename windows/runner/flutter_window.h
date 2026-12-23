@@ -28,6 +28,13 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Whether the window was maximized when the application was last used.
+  bool start_maximized_ = false;
+
+  // Placement changes are saved only once the window has been shown.
+  bool placement_ready_ = false;
+  bool was_maximized_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

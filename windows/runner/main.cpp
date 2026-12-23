@@ -26,7 +26,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1360, 860);
+  // Taille du premier lancement ; ensuite, window_placement.cpp reprend celle
+  // de la dernière utilisation.
+  Win32Window::Size size(1100, 760);
   if (!window.Create(L"Clairemomix", origin, size)) {
     return EXIT_FAILURE;
   }
