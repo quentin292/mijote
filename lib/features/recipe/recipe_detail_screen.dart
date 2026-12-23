@@ -13,6 +13,7 @@ import '../../domain/ingredient_parser.dart';
 import '../../domain/models.dart';
 import '../../domain/quantity.dart';
 import '../../domain/shopping_aggregator.dart';
+import '../../domain/thermomix.dart';
 import 'recipe_actions.dart';
 
 class RecipeDetailScreen extends ConsumerStatefulWidget {
@@ -219,6 +220,8 @@ class _MoreMenu extends ConsumerWidget {
         switch (v) {
           case 'edit':
             context.push('/recette/${recipe.id}/modifier');
+          case 'thermomix':
+            context.push('/recette/${recipe.id}/thermomix');
           case 'copy':
             await copyRecipeText(context, recipe, factor: factor);
           case 'collections':
@@ -237,12 +240,15 @@ class _MoreMenu extends ConsumerWidget {
             }
         }
       },
-      itemBuilder: (c) => const [
-        PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Modifier'))),
-        PopupMenuItem(value: 'collections', child: ListTile(leading: Icon(Icons.bookmark_add_outlined), title: Text('Collections'))),
-        PopupMenuItem(value: 'copy', child: ListTile(leading: Icon(Icons.copy_rounded), title: Text('Copier la recette'))),
-        PopupMenuDivider(),
-        PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline_rounded), title: Text('Supprimer'))),
+      itemBuilder: (c) => [
+        const PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Modifier'))),
+        if (recipe.steps.isNotEmpty && !isThermomixVersion(recipe))
+          const PopupMenuItem(
+              value: 'thermomix', child: ListTile(leading: Icon(Icons.blender_outlined), title: Text('Adapter pour Thermomix TM7'))),
+        const PopupMenuItem(value: 'collections', child: ListTile(leading: Icon(Icons.bookmark_add_outlined), title: Text('Collections'))),
+        const PopupMenuItem(value: 'copy', child: ListTile(leading: Icon(Icons.copy_rounded), title: Text('Copier la recette'))),
+        const PopupMenuDivider(),
+        const PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline_rounded), title: Text('Supprimer'))),
       ],
     );
     if (!round) return menu;

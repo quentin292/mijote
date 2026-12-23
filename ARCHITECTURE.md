@@ -56,6 +56,12 @@ La restauration passe par la même fusion que la synchronisation : rien n'est é
 
 Principe : **aucune invention**. Ce qui n'est pas trouvé reste vide ; ce qui est douteux est marqué « à vérifier ».
 
+## Adaptation Thermomix TM7
+
+`lib/domain/thermomix.dart` (pur Dart, sans IA ni réseau) découpe chaque étape en actions, reprend les réglages écrits dans la recette, puis complète avec une table de repères Vorwerk quand l'action, l'aliment et le poids correspondent. Chaque valeur garde sa provenance (`TmOrigin` : recette, suggestion, suggestion IA, saisi). Sans correspondance, la valeur reste vide. `ThermomixStep.problems` refuse les réglages hors limites du mode manuel.
+
+`lib/features/thermomix/` est l'écran de relecture. L'enregistrement crée une recette séparée (nouveaux identifiants, étiquette « Thermomix ») ; les réglages sont écrits dans le texte de l'étape, donc sans changement de la base ni de la synchronisation.
+
 ## Synchronisation
 
 - Chaque appareil expose `/mijote/info`, `/mijote/pair`, `/mijote/rpc` sur le port 47862.
