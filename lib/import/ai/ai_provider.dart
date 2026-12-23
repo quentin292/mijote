@@ -155,6 +155,9 @@ Règles impératives :
 - Si une information est absente du texte, mets null.
 - Si une information est déduite ou ambiguë, mets "uncertain": true sur l'élément.
 - Garde la langue d'origine du texte.
+- Une transcription automatique contient des mots mal entendus : écris le bon mot de cuisine quand la légende
+  ou le contexte le donne sans doute possible (« pénés » devient « pennes »). Sinon, mets "uncertain": true.
+- « 1 fois », « 1 poêle » ou « 1 belle sauce » ne sont pas des quantités d'ingrédient.
 Titre : le nom du plat, court et appétissant (« Penne crémeuses au poulet »), formé avec les mots du texte.
 Pas de phrase d'accroche, d'émoji, de mot-dièse ni de nom d'auteur.
 Ingrédients : une ligne par ingrédient, sans doublon, avec sa quantité chiffrée si elle est donnée, puis son nom simple.
