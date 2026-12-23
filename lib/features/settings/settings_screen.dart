@@ -17,6 +17,7 @@ import '../../domain/models.dart';
 import 'ai_section.dart';
 import 'backup_actions.dart';
 import 'organization_sections.dart';
+import 'palette_picker.dart';
 import 'settings_widgets.dart';
 import 'sync_section.dart';
 
@@ -165,22 +166,32 @@ class _AppearanceSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
+    final palette = ref.watch(paletteProvider);
     final repo = ref.read(servicesProvider).repo;
-    return SettingsCard(
-      title: 'Thème',
-      subtitle: 'Le mode automatique suit le réglage de votre système.',
-      children: [
-        SegmentedButton<ThemeMode>(
-          segments: const [
-            ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined), label: Text('Clair')),
-            ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text('Sombre')),
-            ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto_outlined), label: Text('Automatique')),
-          ],
-          selected: {mode},
-          onSelectionChanged: (s) => repo.setSetting('ui.theme', s.first.name),
-        ),
-      ],
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SettingsCard(
+        title: 'Thème',
+        subtitle: 'Le mode automatique suit le réglage de votre système.',
+        children: [
+          SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined), label: Text('Clair')),
+              ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text('Sombre')),
+              ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto_outlined), label: Text('Automatique')),
+            ],
+            selected: {mode},
+            onSelectionChanged: (s) => repo.setSetting('ui.theme', s.first.name),
+          ),
+        ],
+      ),
+      SettingsCard(
+        title: 'Couleurs',
+        subtitle: 'Le changement est immédiat et ne concerne que cet appareil.',
+        children: [
+          PalettePicker(selected: palette, onSelected: (p) => repo.setSetting('ui.palette', p.name)),
+        ],
+      ),
+    ]);
   }
 }
 

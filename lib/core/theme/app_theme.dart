@@ -2,32 +2,15 @@ import 'package:flutter/services.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
-/// Palette Clairemomix : naturelle, chaleureuse, apaisée.
+import 'app_palette.dart';
+
+/// Couleurs fixes, identiques dans toutes les palettes : elles portent un sens
+/// (note, avertissement, danger) ou se posent sur un fond toujours clair.
 class MijoteColors {
-  static const cream = Color(0xFFF7F3EC);
-  static const creamDeep = Color(0xFFEFE8DC);
-  static const sand = Color(0xFFE6D9C3);
-  static const beige = Color(0xFFF1E9DC);
-  static const green = Color(0xFF4E7D5B);
-  static const greenDark = Color(0xFF2F5A3D);
-  static const greenSoft = Color(0xFFDDE9DF);
-  static const sage = Color(0xFF8FB39A);
   static const ink = Color(0xFF2B2F2C);
-  static const inkMuted = Color(0xFF6B706A);
-  static const line = Color(0xFFE5DED2);
-  static const terracotta = Color(0xFFC0714F);
   static const honey = Color(0xFFC8963E);
   static const honeySoft = Color(0xFFF6EBD5);
   static const danger = Color(0xFFB0483B);
-
-  // Mode sombre
-  static const nightBg = Color(0xFF161916);
-  static const nightSurface = Color(0xFF1F2420);
-  static const nightSurfaceHigh = Color(0xFF29302A);
-  static const nightInk = Color(0xFFECE7DE);
-  static const nightMuted = Color(0xFFA7ACA4);
-  static const nightLine = Color(0xFF343B35);
-  static const nightGreen = Color(0xFF93BF9F);
 }
 
 class Radii {
@@ -67,46 +50,46 @@ TextTheme _textTheme(Color ink, Color muted) => TextTheme(
       labelSmall: TextStyle(fontFamily: _body, fontSize: 11, fontWeight: FontWeight.w600, color: muted, letterSpacing: 0.6),
     );
 
-ThemeData buildTheme(Brightness b) {
+ThemeData buildTheme(Brightness b, [AppPalette palette = AppPalette.sage]) {
   final dark = b == Brightness.dark;
-  final bg = dark ? MijoteColors.nightBg : MijoteColors.cream;
-  final surface = dark ? MijoteColors.nightSurface : Colors.white;
-  final surfaceHigh = dark ? MijoteColors.nightSurfaceHigh : MijoteColors.beige;
-  final ink = dark ? MijoteColors.nightInk : MijoteColors.ink;
-  final muted = dark ? MijoteColors.nightMuted : MijoteColors.inkMuted;
-  final line = dark ? MijoteColors.nightLine : MijoteColors.line;
-  final primary = dark ? MijoteColors.nightGreen : MijoteColors.green;
+  final c = palette.tones(b);
+  final bg = c.background;
+  final surface = c.surface;
+  final ink = c.ink;
+  final muted = c.muted;
+  final line = c.line;
+  final primary = c.primary;
 
   final scheme = ColorScheme(
     brightness: b,
     primary: primary,
-    onPrimary: dark ? MijoteColors.nightBg : Colors.white,
-    primaryContainer: dark ? const Color(0xFF2B3D30) : MijoteColors.greenSoft,
-    onPrimaryContainer: dark ? MijoteColors.nightInk : MijoteColors.greenDark,
-    secondary: MijoteColors.terracotta,
+    onPrimary: dark ? bg : Colors.white,
+    primaryContainer: c.primaryContainer,
+    onPrimaryContainer: c.onPrimaryContainer,
+    secondary: palette.accent,
     onSecondary: Colors.white,
-    secondaryContainer: dark ? const Color(0xFF3B2E25) : MijoteColors.sand,
+    secondaryContainer: dark ? const Color(0xFF3B2E25) : c.surfaceHighest,
     onSecondaryContainer: ink,
     tertiary: MijoteColors.honey,
     onTertiary: Colors.white,
     tertiaryContainer: dark ? const Color(0xFF3A3121) : MijoteColors.honeySoft,
-    onTertiaryContainer: dark ? MijoteColors.nightInk : const Color(0xFF6B4D14),
+    onTertiaryContainer: dark ? ink : const Color(0xFF6B4D14),
     error: MijoteColors.danger,
     onError: Colors.white,
     surface: surface,
     onSurface: ink,
     onSurfaceVariant: muted,
     surfaceContainerLowest: surface,
-    surfaceContainerLow: dark ? const Color(0xFF1B1F1C) : const Color(0xFFFBF8F3),
-    surfaceContainer: surfaceHigh,
-    surfaceContainerHigh: dark ? const Color(0xFF2F3630) : MijoteColors.creamDeep,
-    surfaceContainerHighest: dark ? const Color(0xFF363E37) : MijoteColors.sand,
-    outline: dark ? const Color(0xFF4A524B) : const Color(0xFFCFC6B6),
+    surfaceContainerLow: c.surfaceLow,
+    surfaceContainer: c.surfaceMid,
+    surfaceContainerHigh: c.surfaceHigh,
+    surfaceContainerHighest: c.surfaceHighest,
+    outline: c.outline,
     outlineVariant: line,
     shadow: Colors.black,
-    inverseSurface: dark ? MijoteColors.nightInk : MijoteColors.ink,
-    onInverseSurface: dark ? MijoteColors.nightBg : Colors.white,
-    inversePrimary: MijoteColors.sage,
+    inverseSurface: ink,
+    onInverseSurface: dark ? bg : Colors.white,
+    inversePrimary: palette.inversePrimary,
   );
   final text = _textTheme(ink, muted);
 
@@ -225,8 +208,8 @@ ThemeData buildTheme(Brightness b) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? MijoteColors.nightInk : MijoteColors.ink,
-      contentTextStyle: text.bodyMedium?.copyWith(color: dark ? MijoteColors.nightBg : Colors.white),
+      backgroundColor: ink,
+      contentTextStyle: text.bodyMedium?.copyWith(color: dark ? bg : Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.md)),
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     ),
@@ -250,8 +233,8 @@ ThemeData buildTheme(Brightness b) {
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: primary, linearTrackColor: line),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: dark ? MijoteColors.nightInk : MijoteColors.ink, borderRadius: BorderRadius.circular(8)),
-      textStyle: text.bodySmall?.copyWith(color: dark ? MijoteColors.nightBg : Colors.white),
+      decoration: BoxDecoration(color: ink, borderRadius: BorderRadius.circular(8)),
+      textStyle: text.bodySmall?.copyWith(color: dark ? bg : Colors.white),
       waitDuration: const Duration(milliseconds: 400),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
