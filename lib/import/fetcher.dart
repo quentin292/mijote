@@ -49,7 +49,11 @@ class Fetcher {
     }
     final bytes = await _readLimited(res.stream, timeout);
     final body = _decode(bytes, res.headers['content-type']);
-    final finalUrl = res.request?.url.toString() ?? url;
+    // Adresse après redirections : `request` garde toujours celle de départ.
+    final finalUrl = switch (res) {
+      http.BaseResponseWithUrl(url: final u) => u.toString(),
+      _ => res.request?.url.toString() ?? url,
+    };
     if (res.statusCode >= 400) {
       throw FetchException(_statusMessage(res.statusCode), statusCode: res.statusCode);
     }

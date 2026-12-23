@@ -34,23 +34,81 @@ class SocialExtractor {
   SocialExtractor(this.fetcher);
   final Fetcher fetcher;
 
+  /// La page publique contient la légende, l'auteur, l'image et les
+  /// sous-titres. oEmbed n'est qu'un secours : il répond souvent sans légende.
   Future<SocialContent> tiktok(String url) async {
     final c = SocialContent();
+    var post = tiktokPostUrl(url);
+    FetchedPage? page;
     try {
-      final res = await fetcher.get('https://www.tiktok.com/oembed?url=${Uri.encodeComponent(url)}');
-      final j = jsonDecode(res.body) as Map<String, dynamic>;
-      c.text = j['title'] as String?;
-      c.image = j['thumbnail_url'] as String?;
-      c.author = j['author_name'] as String?;
-      c.video = url;
-      c.log.add('Légende publique récupérée via oEmbed TikTok.');
+      page = await fetcher.get(post ?? url);
+      // Lien court du bouton « Partager » : la redirection donne l'adresse.
+      post ??= tiktokPostUrl(page.finalUrl);
     } catch (e) {
-      c.log.add('oEmbed TikTok indisponible : $e');
+      c.log.add('Page TikTok : $e');
     }
-    if (c.text == null || c.text!.length < 40) {
-      await _fillFromMeta(c, url);
+    if (post == null) c.log.add('Adresse complète de la publication TikTok introuvable.');
+    if (post == null || !post.contains('/photo/')) c.video = post ?? url;
+
+    final item = page == null || post == null ? null : _tiktokItem(page.body, post.split('/').last);
+    if (item != null) await _fillFromTiktokItem(c, item);
+    if ((c.text ?? '').trim().isEmpty) {
+      try {
+        // oEmbed refuse /photo/ mais accepte le même identifiant sous /video/.
+        final target = (post ?? url).replaceFirst('/photo/', '/video/');
+        final res = await fetcher.get('https://www.tiktok.com/oembed?url=${Uri.encodeComponent(target)}');
+        final j = jsonDecode(res.body) as Map<String, dynamic>;
+        final title = j['title'] as String?;
+        c.text = title == null || title.trim().isEmpty ? null : title;
+        c.image ??= j['thumbnail_url'] as String?;
+        c.author ??= j['author_name'] as String?;
+        c.log.add(c.text == null
+            ? 'oEmbed TikTok : réponse sans légende.'
+            : 'Légende publique récupérée via oEmbed TikTok.');
+      } catch (e) {
+        c.log.add('oEmbed TikTok indisponible : $e');
+      }
     }
     return c;
+  }
+
+  Future<void> _fillFromTiktokItem(SocialContent c, Map<dynamic, dynamic> item) async {
+    final caption = _tiktokCaption(item);
+    if (caption != null) {
+      c.text = caption;
+      c.log.add('Légende lue dans la page TikTok.');
+    } else {
+      c.log.add('La publication TikTok n\'a pas de légende.');
+    }
+    if (item['author'] case {'nickname': final String name}) c.author = name;
+    final video = item['video'];
+    if (video is! Map) return;
+    if (video['cover'] case final String cover when cover.startsWith('http')) c.image = cover;
+    final tracks = [
+      for (final t in (video['subtitleInfos'] as List?) ?? const [])
+        if (t is Map && '${t['Url']}'.startsWith('http')) t,
+    ];
+    if (tracks.isEmpty) {
+      c.log.add('Aucun sous-titre public pour cette vidéo.');
+      return;
+    }
+    // Sans piste française, la reconnaissance vocale d'origine (ASR) vaut
+    // mieux qu'une traduction automatique.
+    final track = tracks.where((t) => '${t['LanguageCodeName']}'.startsWith('fr')).firstOrNull ??
+        tracks.where((t) => t['Source'] == 'ASR').firstOrNull ??
+        tracks.first;
+    try {
+      final vtt = await fetcher.get('${track['Url']}', headers: {'Referer': 'https://www.tiktok.com/'});
+      final text = webVttText(vtt.body);
+      if (text.length > 50) {
+        c.transcript = text;
+        c.log.add('Sous-titres publics récupérés (${track['LanguageCodeName']}).');
+      } else {
+        c.log.add('Sous-titres publics vides ou illisibles.');
+      }
+    } catch (e) {
+      c.log.add('Sous-titres publics non téléchargeables : $e');
+    }
   }
 
   Future<SocialContent> instagram(String url) async {
@@ -196,6 +254,49 @@ class SocialExtractor {
       c.log.add('Lecture de la page impossible : $e');
     }
   }
+}
+
+/// Publication [id] décrite dans les données JSON de la page TikTok, ou null
+/// si la page montre autre chose (accueil, connexion, vidéo supprimée).
+Map<dynamic, dynamic>? _tiktokItem(String body, String id) {
+  final m = RegExp(r'<script[^>]+id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)</script>').firstMatch(body);
+  if (m == null) return null;
+  try {
+    final scope = (jsonDecode(m.group(1)!) as Map)['__DEFAULT_SCOPE__'] as Map;
+    final item = ((scope['webapp.video-detail'] as Map)['itemInfo'] as Map)['itemStruct'] as Map;
+    return '${item['id']}' == id ? item : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Légende de la publication. `desc` la donne sur une seule ligne ; `contents`
+/// garde les retours à la ligne, utiles pour reconnaître les ingrédients.
+String? _tiktokCaption(Map<dynamic, dynamic> item) {
+  final desc = '${item['desc'] ?? ''}'.trim();
+  final lines = [
+    for (final e in (item['contents'] as List?) ?? const [])
+      if (e is Map) '${e['desc'] ?? ''}'.trim(),
+  ].join('\n').trim();
+  String compact(String s) => s.replaceAll(RegExp(r'\s+'), '');
+  final text = compact(lines).length >= compact(desc).length ? lines : desc;
+  return text.isEmpty ? null : text;
+}
+
+/// Texte d'un fichier de sous-titres WebVTT, sans horaires ni répétitions.
+String webVttText(String vtt) {
+  final lines = <String>[];
+  for (final block in vtt.replaceAll('\r', '').split(RegExp(r'\n\s*\n'))) {
+    final all = block.split('\n');
+    final time = all.indexWhere((l) => l.contains('-->'));
+    if (time < 0) continue;
+    for (final l in all.skip(time + 1)) {
+      final t = cleanSpaces(decodeEntities(l.replaceAll(RegExp(r'<[^>]*>'), '')));
+      if (t.isNotEmpty && (lines.isEmpty || lines.last != t)) lines.add(t);
+    }
+  }
+  // Sans ponctuation, chaque sous-titre reste une phrase pour l'analyse locale.
+  return lines.join(lines.any((l) => RegExp(r'[.!?…]').hasMatch(l)) ? ' ' : '\n');
 }
 
 /// Extrait l'objet JSON qui suit « name = { … } » dans un script.

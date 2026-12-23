@@ -54,7 +54,7 @@ La restauration passe par la même fusion que la synchronisation : rien n'est é
 1. Détection de la plateforme et normalisation du lien.
 2. Téléchargement de la page publique (limite de taille, délai, messages d'erreur en français).
 3. Données structurées **schema.org/Recipe** (JSON-LD ou microdonnées) quand le site en fournit.
-4. Sinon, contenus publics propres à chaque réseau : oEmbed TikTok/YouTube, description et sous-titres YouTube, légende Instagram (`og:description`), lien source Pinterest, métadonnées Facebook ; liens de recette présents dans une légende suivis.
+4. Sinon, contenus publics propres à chaque réseau : légende et sous-titres TikTok (données JSON de la page, oEmbed en secours), oEmbed YouTube, description et sous-titres YouTube, légende Instagram (`og:description`), lien source Pinterest, métadonnées Facebook ; liens de recette présents dans une légende suivis.
 5. Analyse locale du texte : sections, listes, quantités (fractions, plages, nombres en lettres), unités françaises et anglaises, étapes numérotées, filtrage des appels à s'abonner.
 6. IA optionnelle si configurée et si l'analyse locale est incomplète. Claude, s'il est activé, relit chaque import Instagram et TikTok, et les autres liens à la demande. Les résultats sont contrôlés contre le texte source : ingrédient ou nombre absent, ligne « à vérifier ».
 7. Statut calculé, avertissements, **aperçu modifiable** ; détection des doublons à l'enregistrement.

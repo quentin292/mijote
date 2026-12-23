@@ -178,7 +178,13 @@ class AppServices {
       final candidate = transcriber(t);
       if (await candidate.isModelReady(t.model)) tr = candidate;
     }
-    return ImportService(ai: AiProvider.fromConfig(cfg), claude: await claude(), transcriber: tr);
+    final reader = await claude();
+    return ImportService(
+      ai: AiProvider.fromConfig(cfg),
+      claude: reader,
+      claudeKeyMissing: reader == null && await repo.getSetting('claude.enabled') == '1',
+      transcriber: tr,
+    );
   }
 
   Future<void> dispose() async {
