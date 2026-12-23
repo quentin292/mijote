@@ -131,7 +131,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
           _RoundButton(
             icon: r.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
             tooltip: 'Favori',
-            color: r.isFavorite ? MijoteColors.terracotta : null,
+            color: r.isFavorite ? Theme.of(context).colorScheme.secondary : null,
             onTap: () => ref.read(servicesProvider).repo.toggleFavorite(r.id),
           ),
           const SizedBox(width: 6),
@@ -194,7 +194,7 @@ class _TopBar extends ConsumerWidget {
         IconButton(
           tooltip: recipe.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
           icon: Icon(recipe.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              color: recipe.isFavorite ? MijoteColors.terracotta : null),
+              color: recipe.isFavorite ? Theme.of(context).colorScheme.secondary : null),
           onPressed: () => ref.read(servicesProvider).repo.toggleFavorite(recipe.id),
         ),
         IconButton(

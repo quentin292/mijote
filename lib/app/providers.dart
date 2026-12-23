@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme/app_palette.dart';
 import '../data/db/database.dart';
 import '../domain/models.dart';
 import '../domain/search.dart';
@@ -47,6 +48,12 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
 /// Claude est-il activé sur cet appareil ? (réglage local, non synchronisé)
 final claudeEnabledProvider = Provider<bool>(
     (ref) => (ref.watch(settingsProvider).value ?? const {})['claude.enabled'] == '1');
+
+/// Palette de couleurs choisie sur cet appareil (réglage local, non synchronisé).
+final paletteProvider = Provider<AppPalette>((ref) {
+  final s = ref.watch(settingsProvider).value ?? const {};
+  return AppPalette.fromName(s['ui.palette']);
+});
 
 /// Recettes indexées par identifiant (non supprimées).
 final recipeMapProvider = Provider<Map<String, Recipe>>((ref) {

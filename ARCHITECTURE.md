@@ -28,6 +28,11 @@ test/          tests de l'analyse, du domaine, de la synchro et des sauvegardes
 installer/     script Inno Setup (installateur Windows)
 ```
 
+## Apparence et fenêtre
+
+- Palettes : `core/theme/app_palette.dart` (teintes claires et sombres), appliquées par `buildTheme`. Le choix est le réglage local `ui.palette`.
+- Taille et position de la fenêtre : code natif, sans greffon. Windows : `windows/runner/window_placement.cpp` (registre `HKCU\Software\Clairemomix`). macOS : sauvegarde automatique de `NSWindow` dans `MainFlutterWindow.swift`.
+
 ## Données
 
 Tables : `recipes`, `ingredients`, `steps`, `categories`, `recipe_categories`, `tags`, `recipe_tags`, `collections`, `collection_recipes`, `cook_history`, `recipe_views` (locale), `meal_plan`, `shopping_items`, `settings`, `sync_peers`, `sync_conflicts`.

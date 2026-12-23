@@ -124,7 +124,7 @@ class _FavButton extends ConsumerWidget {
                 recipe.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                 key: ValueKey(recipe.isFavorite),
                 size: 19,
-                color: recipe.isFavorite ? MijoteColors.terracotta : MijoteColors.ink,
+                color: recipe.isFavorite ? Theme.of(context).colorScheme.secondary : MijoteColors.ink,
                 semanticLabel: recipe.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris',
               ),
             ),
