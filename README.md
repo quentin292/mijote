@@ -44,6 +44,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 | **Import intelligent** | Lien Instagram, TikTok, YouTube, Pinterest, Facebook ou site web. Détection de la plateforme, lecture des données publiques (données structurées schema.org, légende, description, sous-titres YouTube), puis analyse locale du texte. Statut *Extraction réussie / partielle / Informations à compléter*, éléments douteux signalés, **aperçu modifiable avant enregistrement**. Le lien d'origine est **toujours** conservé. Mode « Coller le texte » pour les légendes inaccessibles. |
 | **Fiche recette** | Photo, catégorie, portions, temps, difficulté, note, ingrédients (quantité + unité), étapes, notes, source, historique. Changement du nombre de personnes avec conversion des quantités et fractions (« 1 ½ c. à soupe »). |
 | **Mode cuisine** | Une étape à la fois, texte agrandissable, précédent/suivant (flèches du clavier), ingrédients à portée, étapes à cocher, écran maintenu allumé. |
+| **Thermomix TM7** | *Plus d'actions → Adapter pour Thermomix TM7* : propose une copie avec durée, température, vitesse et sens inverse par étape. Vous relisez et corrigez avant d'enregistrer ; l'original reste intact. |
 | **Organisation** | Catégories personnalisables et réordonnables, collections, étiquettes, favoris, corbeille restaurable. |
 | **Recherche** | Nom, ingrédient, catégorie, collection, étiquette, temps, difficulté, note, date. **« Que cuisiner ? »** : à partir de vos ingrédients, classement par pertinence avec les ingrédients manquants ; recherche en phrase (« un dessert rapide au chocolat »). Uniquement dans votre bibliothèque : aucune recette n'est inventée. |
 | **Courses** | Liste générée depuis des recettes ou le planning, quantités compatibles additionnées (g + kg…), incompatibles signalées, rayons, ajout manuel, cases à cocher, copie. |
@@ -60,6 +61,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 - **Instagram et Facebook** bloquent souvent la lecture des publications sans compte connecté. Avec yt-dlp (sur ordinateur) l'audio reste souvent récupérable ; sinon Clairemomix le dit, garde le lien, et propose de coller la légende.
 - **Transcription sur iPhone** : fonctionne pour YouTube et TikTok ; Instagram et Facebook demandent yt-dlp, qui n'existe que sur ordinateur.
 - **Menu Partager sur iPhone** : il nécessite une extension iOS native à créer dans Xcode. En attendant : copiez le lien puis ouvrez Clairemomix (il propose automatiquement le lien copié), ou utilisez un raccourci iOS qui ouvre `mijote://importer?url=<lien>`. Sur Android, Clairemomix apparaît directement dans le menu Partager.
+- **Adaptation Thermomix** : non officielle, sans lien avec Vorwerk et non certifiée. Les valeurs « suggestion » combinent des repères Vorwerk par aliment (2021 et 2023, avant le TM7) et les limites du TM7 (manuel de 2025) : à vérifier avant de cuisiner. Ce que l'application ne sait pas régler reste vide ou signalé « hors Thermomix » / « non convertie ». Rien n'est envoyé à Cookidoo ni à l'appareil.
 
 ---
 

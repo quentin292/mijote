@@ -13,6 +13,7 @@ import '../features/recipe/recipe_detail_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/shopping/shopping_screen.dart';
+import '../features/thermomix/thermomix_screen.dart';
 import 'shell.dart';
 
 CustomTransitionPage<void> _fade(GoRouterState s, Widget child) => CustomTransitionPage(
@@ -55,6 +56,7 @@ final appRouter = GoRouter(
         GoRoute(path: '/collection/:id', pageBuilder: (c, s) => _fade(s, CollectionScreen(id: s.pathParameters['id']!))),
         GoRoute(path: '/recette/:id', pageBuilder: (c, s) => _fade(s, RecipeDetailScreen(id: s.pathParameters['id']!))),
         GoRoute(path: '/recette/:id/modifier', pageBuilder: (c, s) => _fade(s, RecipeEditorScreen.edit(id: s.pathParameters['id']!))),
+        GoRoute(path: '/recette/:id/thermomix', pageBuilder: (c, s) => _fade(s, ThermomixScreen(id: s.pathParameters['id']!))),
         GoRoute(path: '/nouvelle', pageBuilder: (c, s) => _fade(s, const RecipeEditorScreen.create())),
         GoRoute(
           path: '/importer',
