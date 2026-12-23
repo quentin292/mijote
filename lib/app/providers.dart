@@ -44,6 +44,10 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
   };
 });
 
+/// Claude est-il activé sur cet appareil ? (réglage local, non synchronisé)
+final claudeEnabledProvider = Provider<bool>(
+    (ref) => (ref.watch(settingsProvider).value ?? const {})['claude.enabled'] == '1');
+
 /// Recettes indexées par identifiant (non supprimées).
 final recipeMapProvider = Provider<Map<String, Recipe>>((ref) {
   final list = ref.watch(recipesProvider).value ?? const [];

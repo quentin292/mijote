@@ -32,13 +32,6 @@ class _StepRow {
   final key = UniqueKey();
 }
 
-/// Texte éditable d'un ingrédient (« 300 g pâtes, cuites »).
-String ingredientToText(Ingredient i) {
-  // « 250 g de farine » : relu sans perte par parseIngredientLine.
-  final parts = formatIngredient(i);
-  return i.note == null ? parts : '$parts, ${i.note}';
-}
-
 enum DuplicateChoice { cancel, replace, merge, keepBoth }
 
 /// Formulaire complet de recette : création, modification et validation

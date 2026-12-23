@@ -5,7 +5,10 @@
 /// 2. Contenu public des réseaux (oEmbed, légende, description, sous-titres).
 /// 3. Lien vers un site de recette trouvé dans la légende/description.
 /// 4. Texte lisible de la page.
-/// 5. Analyse locale du texte, ou IA si l'utilisateur l'a activée.
+/// 5. Analyse locale du texte, puis IA si elle ne suffit pas et si
+///    l'utilisateur l'a activée.
+/// Claude, s'il est activé, relit chaque import Instagram et TikTok ; pour les
+/// autres liens, il n'est appelé qu'à la demande ([ImportService.askClaude]).
 /// Le lien original est toujours conservé, même en cas d'échec.
 library;
 
@@ -33,6 +36,12 @@ class ImportDraft {
 
   /// Texte source non structuré (affiché pour aide à la saisie).
   String? sourceText;
+
+  /// Légende d'une publication, sans la transcription.
+  String? caption;
+
+  /// La fiche vient d'une recette structurée ouverte depuis la légende.
+  bool fromLinkedSite = false;
   List<String> keywords = [];
   String? categoryHint;
   bool usedAi = false;
@@ -46,9 +55,12 @@ class ImportDraft {
 typedef ImportProgress = void Function(String step);
 
 class ImportService {
-  ImportService({Fetcher? fetcher, this.ai, this.transcriber}) : fetcher = fetcher ?? Fetcher();
+  ImportService({Fetcher? fetcher, this.ai, this.claude, this.transcriber}) : fetcher = fetcher ?? Fetcher();
   final Fetcher fetcher;
   final AiProvider? ai;
+
+  /// Claude, si l'utilisateur l'a activé.
+  final AiProvider? claude;
 
   /// Transcription locale de l'audio (Whisper), si activée par l'utilisateur.
   final Transcriber? transcriber;
@@ -71,6 +83,7 @@ class ImportService {
         case SourcePlatform.facebook:
         case SourcePlatform.youtube:
           await _importSocial(url, platform, draft, onProgress);
+          if (_claudeReads(platform) && !draft.fromLinkedSite) await _refineWithClaude(draft, onProgress);
       }
     } on FetchException catch (e) {
       draft.errorMessage = e.message;
@@ -94,8 +107,59 @@ class ImportService {
     final platform = sourceUrl == null ? SourcePlatform.manual : detectPlatform(sourceUrl);
     final draft = ImportDraft(Recipe(sourceUrl: sourceUrl, sourcePlatform: platform));
     await _structureText(text, draft, onProgress);
+    if (_claudeReads(platform)) await _refineWithClaude(draft, onProgress);
     _finalize(draft);
     return draft;
+  }
+
+  bool _claudeReads(SourcePlatform p) =>
+      claude != null && (p == SourcePlatform.instagram || p == SourcePlatform.tiktok);
+
+  /// Relecture par Claude demandée par l'utilisateur après un import
+  /// incomplet. Lève [AiException] si elle échoue ; la fiche reste alors telle
+  /// quelle.
+  Future<void> askClaude(ImportDraft draft) async {
+    final parsed = await structureWithAi(claude!, _textForClaude(draft));
+    if (parsed.ingredients.isEmpty && parsed.steps.isEmpty) {
+      throw AiException('Claude n\'a trouvé ni ingrédient ni étape dans ce texte.');
+    }
+    _applyAi(parsed, draft, 'Claude');
+    _finalize(draft);
+  }
+
+  Future<void> _refineWithClaude(ImportDraft draft, ImportProgress? onProgress) async {
+    if (_textForClaude(draft).trim().isEmpty) return;
+    onProgress?.call('Relecture par Claude, cela peut prendre une minute…');
+    try {
+      _applyAi(await structureWithAi(claude!, _textForClaude(draft)), draft, 'Claude');
+    } on AiException catch (e) {
+      draft.log.add('Claude non utilisé : ${e.message}');
+      draft.warnings.add('Claude n\'a pas pu relire la recette : ${e.message}');
+    }
+  }
+
+  String _textForClaude(ImportDraft d) => d.transcript == null
+      ? d.sourceText ?? ''
+      : [d.caption, 'Transcription de la vidéo :\n${d.transcript}'].whereType<String>().join('\n\n');
+
+  void _applyAi(ParsedRecipeText parsed, ImportDraft draft, String name) {
+    if (parsed.ingredients.isEmpty && parsed.steps.isEmpty) {
+      draft.log.add('$name n\'a rien trouvé de plus dans le texte.');
+      return;
+    }
+    // Les remarques de l'analyse locale portent sur une fiche remplacée.
+    draft.warnings.clear();
+    final r = draft.recipe;
+    if (parsed.ingredients.isNotEmpty) r.ingredients = parsed.ingredients;
+    if (parsed.steps.isNotEmpty) r.steps = parsed.steps;
+    if (r.title.isEmpty) r.title = parsed.title ?? '';
+    r.servings ??= parsed.servings;
+    r.prepMinutes ??= parsed.prepMinutes;
+    r.cookMinutes ??= parsed.cookMinutes;
+    draft.warnings.addAll(parsed.warnings);
+    draft.usedAi = true;
+    draft.errorMessage = null;
+    draft.log.add('Texte structuré par $name.');
   }
 
   Future<void> _importWebsite(String url, ImportDraft draft, ImportProgress? onProgress) async {
@@ -163,6 +227,7 @@ class ImportService {
     r.sourceAuthor = c.author;
     r.videoUrl = c.video;
     if (c.title != null) r.title = _cleanSiteTitle(c.title!);
+    draft.caption = c.text;
 
     final text = [c.text, if (c.transcript != null) 'Transcription :\n${c.transcript}']
         .whereType<String>()
@@ -193,6 +258,7 @@ class ImportService {
             r.notes = _appendNote(r.notes, 'Recette complète : $link');
             draft.log.add('Recette complétée depuis le lien de la description.');
             draft.log.addAll(sub.log);
+            draft.fromLinkedSite = true;
             break;
           }
         } catch (_) {
@@ -229,18 +295,16 @@ class ImportService {
     final keepIngredients = r.ingredients;
     final keepSteps = r.steps;
 
-    if (ai != null) {
-      // L'IA (si activée) structure légende + transcription ensemble.
-      final combined = [if (caption != null && caption.trim().isNotEmpty) caption, 'Transcription de la vidéo :\n$transcript'].join('\n\n');
-      await _structureText(combined, draft, onProgress, keepTitle: r.title.isNotEmpty);
-    } else {
-      onProgress?.call('Analyse de la transcription…');
-      final spoken = parseSpokenRecipe(transcript);
-      if (r.ingredients.length < 2 && spoken.ingredients.length > r.ingredients.length) r.ingredients = spoken.ingredients;
-      if (r.steps.isEmpty && spoken.steps.isNotEmpty) r.steps = spoken.steps;
-      r.servings ??= spoken.servings;
-      draft.warnings.addAll(spoken.warnings);
-    }
+    onProgress?.call('Analyse de la transcription…');
+    final spoken = parseSpokenRecipe(transcript);
+    if (r.ingredients.length < 2 && spoken.ingredients.length > r.ingredients.length) r.ingredients = spoken.ingredients;
+    if (r.steps.isEmpty && spoken.steps.isNotEmpty) r.steps = spoken.steps;
+    r.servings ??= spoken.servings;
+    draft.warnings.addAll(spoken.warnings);
+    // L'IA configurée ne lit légende + transcription que s'il manque encore
+    // quelque chose.
+    final combined = [if (caption != null && caption.trim().isNotEmpty) caption, 'Transcription de la vidéo :\n$transcript'].join('\n\n');
+    await _completeWithAi(combined, draft, onProgress);
     // Ne jamais perdre ce que la légende avait donné.
     if (r.ingredients.isEmpty && keepIngredients.isNotEmpty) r.ingredients = keepIngredients;
     if (r.steps.isEmpty && keepSteps.isNotEmpty) r.steps = keepSteps;
@@ -252,22 +316,9 @@ class ImportService {
   Future<void> _structureText(String text, ImportDraft draft, ImportProgress? onProgress, {bool keepTitle = false}) async {
     draft.sourceText = text;
     final r = draft.recipe;
-    ParsedRecipeText? parsed;
-    if (ai != null) {
-      onProgress?.call('Structuration de la recette par l\'IA…');
-      try {
-        parsed = await structureWithAi(ai!, text);
-        draft.usedAi = true;
-        draft.log.add('Texte structuré par l\'IA configurée.');
-      } on AiException catch (e) {
-        draft.log.add('IA indisponible (${e.message}) : analyse locale utilisée.');
-      }
-    }
-    if (parsed == null || (parsed.ingredients.isEmpty && parsed.steps.isEmpty)) {
-      onProgress?.call('Analyse locale du texte…');
-      parsed = parseRecipeText(text);
-      draft.log.add('Analyse locale du texte effectuée.');
-    }
+    onProgress?.call('Analyse locale du texte…');
+    final parsed = parseRecipeText(text);
+    draft.log.add('Analyse locale du texte effectuée.');
     if (!keepTitle || r.title.isEmpty) {
       if (parsed.title != null && parsed.title!.isNotEmpty) r.title = parsed.title!;
     }
@@ -278,6 +329,20 @@ class ImportService {
     r.cookMinutes ??= parsed.cookMinutes;
     r.totalMinutes ??= parsed.totalMinutes;
     draft.warnings.addAll(parsed.warnings);
+    await _completeWithAi(text, draft, onProgress);
+  }
+
+  /// Fait appel à l'IA configurée seulement si l'analyse locale n'a pas trouvé
+  /// au moins deux ingrédients et une étape.
+  Future<void> _completeWithAi(String text, ImportDraft draft, ImportProgress? onProgress) async {
+    final r = draft.recipe;
+    if (ai == null || _claudeReads(r.sourcePlatform) || (r.ingredients.length >= 2 && r.steps.isNotEmpty)) return;
+    onProgress?.call('Structuration de la recette par l\'IA…');
+    try {
+      _applyAi(await structureWithAi(ai!, text), draft, 'l\'IA configurée');
+    } on AiException catch (e) {
+      draft.log.add('IA indisponible (${e.message}) : analyse locale conservée.');
+    }
   }
 
   void _applySchema(SchemaRecipe s, ImportDraft draft, String pageUrl) {

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mijote/app/providers.dart';
 import 'package:mijote/app/services.dart';
@@ -10,11 +12,28 @@ import 'package:mijote/data/repository.dart';
 import 'package:mijote/domain/ingredient_parser.dart';
 import 'package:mijote/domain/models.dart';
 import 'package:mijote/features/thermomix/thermomix_screen.dart';
+import 'package:mijote/import/ai/claude.dart';
 
 class _Services implements AppServices {
   _Services(this.repo);
   @override
   final AppRepository repo;
+
+  /// Claude simulé : aucune requête réseau.
+  @override
+  Future<ClaudeClient?> claude() async => ClaudeClient(
+    apiKey: 'cle',
+    budget: ClaudeBudget(read: (_) async => null, write: (_, _) async {}),
+    client: MockClient(
+      (_) async => http.Response(
+        r'{"content":[{"type":"text","text":"{\"convertible\":true,'
+        r'\"duration\":\"5 s\",\"temperature\":null,\"speed\":\"5\",'
+        r'\"reverse\":false}"}],"stop_reason":"end_turn",'
+        r'"usage":{"input_tokens":10,"output_tokens":10}}',
+        200,
+      ),
+    ),
+  );
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -43,7 +62,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {bool claude = false}) async {
     tester.view.physicalSize = const Size(1000, 2600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -66,6 +85,9 @@ void main() {
       ProviderScope(
         overrides: [
           servicesProvider.overrideWithValue(_Services(repo)),
+          settingsProvider.overrideWith(
+            (ref) => Stream.value({if (claude) 'claude.enabled': '1'}),
+          ),
           recipeProvider.overrideWith((ref, id) => Stream.value(original)),
         ],
         child: MaterialApp.router(
@@ -116,6 +138,23 @@ void main() {
     ]);
     expect(copy.steps.map((s) => s.uncertain), [false, true, false]);
     expect(find.text('fiche ${copy.id}'), findsOneWidget);
+  });
+
+  testWidgets('Claude : bouton absent si désactivé, sinon il complète', (
+    tester,
+  ) async {
+    original.ingredients = [parseIngredientLine('1 oignon')];
+    const label = 'Demander les réglages à Claude';
+    await open(tester);
+    expect(find.text(label), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, claude: true);
+    expect(find.text(label), findsOneWidget);
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+    expect(find.text('5 s'), findsOneWidget);
+    expect(find.text('suggestion IA'), findsOneWidget);
+    expect(find.text(label), findsNothing);
   });
 
   testWidgets('un réglage impossible bloque l’enregistrement', (tester) async {

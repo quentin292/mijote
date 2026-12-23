@@ -16,6 +16,7 @@ import '../data/sync/sync_controller.dart';
 import '../data/sync/sync_service.dart';
 import '../domain/models.dart';
 import '../import/ai/ai_provider.dart';
+import '../import/ai/claude.dart';
 import '../import/import_service.dart';
 import 'defaults.dart';
 
@@ -119,6 +120,40 @@ class AppServices {
     }
   }
 
+  // -------------------------------------------------------------- Claude
+
+  late final claudeBudget = ClaudeBudget(read: repo.getSetting, write: repo.setSetting);
+
+  /// Claude, seulement s'il est activé et qu'une clé est enregistrée.
+  Future<ClaudeClient?> claude() async {
+    if (await repo.getSetting('claude.enabled') != '1' || !secureStorageAvailable) return null;
+    String? key;
+    try {
+      key = await _secure.read(key: 'claude.apiKey');
+    } catch (_) {}
+    return key == null || key.isEmpty ? null : ClaudeClient(apiKey: key, budget: claudeBudget);
+  }
+
+  Future<bool> hasClaudeKey() async {
+    if (!secureStorageAvailable) return false;
+    try {
+      return (await _secure.read(key: 'claude.apiKey') ?? '').isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// La clé va uniquement dans le coffre sécurisé du système. Vide : elle est
+  /// effacée et Claude est désactivé.
+  Future<void> saveClaudeKey(String key) async {
+    if (key.isEmpty) await repo.setSetting('claude.enabled', '0');
+    if (!secureStorageAvailable) {
+      if (key.isEmpty) return;
+      throw StateError('Le coffre sécurisé du système est indisponible : la clé API n\'a pas été enregistrée.');
+    }
+    key.isEmpty ? await _secure.delete(key: 'claude.apiKey') : await _secure.write(key: 'claude.apiKey', value: key);
+  }
+
   // ----------------------------------------------- Transcription audio
 
   Future<TranscriptionSettings> loadTranscriptionSettings() async => TranscriptionSettings(
@@ -143,7 +178,7 @@ class AppServices {
       final candidate = transcriber(t);
       if (await candidate.isModelReady(t.model)) tr = candidate;
     }
-    return ImportService(ai: AiProvider.fromConfig(cfg), transcriber: tr);
+    return ImportService(ai: AiProvider.fromConfig(cfg), claude: await claude(), transcriber: tr);
   }
 
   Future<void> dispose() async {

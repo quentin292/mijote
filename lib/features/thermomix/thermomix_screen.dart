@@ -6,6 +6,8 @@ import '../../app/providers.dart';
 import '../../core/widgets/common.dart';
 import '../../domain/models.dart';
 import '../../domain/thermomix.dart';
+import '../../import/ai/ai_provider.dart';
+import '../../import/ai/claude.dart';
 
 /// Relecture de l'adaptation Thermomix avant enregistrement.
 ///
@@ -70,6 +72,13 @@ class _Row {
     step.reverse?.origin,
   ].any((o) => o?.isSuggestion ?? false);
 
+  /// Réaffiche les réglages après une proposition de Claude.
+  void refresh() {
+    time.text = step.time?.value.toString() ?? '';
+    heat.text = step.heat?.value.toString() ?? '';
+    speed.text = step.speed?.value.short ?? '';
+  }
+
   void acceptSuggestions() {
     TmValue<T>? ok<T>(TmValue<T>? v) => v == null || !v.origin.isSuggestion
         ? v
@@ -105,6 +114,7 @@ class _ReviewState extends ConsumerState<_Review> {
   ];
   bool _dirty = false;
   bool _saving = false;
+  _Row? _asking;
 
   @override
   void dispose() {
@@ -118,6 +128,38 @@ class _ReviewState extends ConsumerState<_Review> {
     change();
     _dirty = true;
   });
+
+  /// Demande à Claude les réglages manquants d'une étape.
+  Future<void> _askClaude(_Row row) async {
+    setState(() => _asking = row);
+    String message;
+    var changed = false;
+    try {
+      final claude = await ref.read(servicesProvider).claude();
+      if (claude == null) {
+        throw AiException('Claude est désactivé dans les paramètres.');
+      }
+      changed = await claude.completeThermomixStep(
+        row.step,
+        _original.ingredients,
+      );
+      final cost = 'Coût estimé : ${formatEuros(claude.lastCost)}.';
+      message = changed
+          ? 'Réglages proposés par Claude, à vérifier. $cost'
+          : 'Claude ne propose aucun réglage fiable. $cost';
+    } on AiException catch (e) {
+      message = e.message;
+    }
+    if (!mounted) return;
+    setState(() {
+      _asking = null;
+      if (changed) {
+        row.refresh();
+        _dirty = true;
+      }
+    });
+    showMessage(context, message);
+  }
 
   void _close() => context.canPop()
       ? context.pop()
@@ -150,6 +192,7 @@ class _ReviewState extends ConsumerState<_Review> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final claude = ref.watch(claudeEnabledProvider);
     int count(TmStatus s) => _rows.where((r) => r.step.status == s).length;
     final todo = count(TmStatus.toComplete);
     final failed = count(TmStatus.notConverted);
@@ -215,7 +258,15 @@ class _ReviewState extends ConsumerState<_Review> {
                     ],
                     const SizedBox(height: 18),
                     for (final (i, r) in _rows.indexed)
-                      _StepCard(number: i + 1, row: r, onEdit: _edit),
+                      _StepCard(
+                        number: i + 1,
+                        row: r,
+                        onEdit: _edit,
+                        asking: _asking == r,
+                        onAskClaude: claude && _asking == null && !r.blocked
+                            ? () => _askClaude(r)
+                            : null,
+                      ),
                     ExpansionTile(
                       title: const Text('Étapes d’origine'),
                       childrenPadding: const EdgeInsets.all(16),
@@ -272,10 +323,16 @@ class _StepCard extends StatelessWidget {
     required this.number,
     required this.row,
     required this.onEdit,
+    required this.asking,
+    this.onAskClaude,
   });
   final int number;
   final _Row row;
   final void Function(VoidCallback change) onEdit;
+  final bool asking;
+
+  /// Nul si Claude est désactivé ou occupé.
+  final VoidCallback? onAskClaude;
 
   @override
   Widget build(BuildContext context) {
@@ -352,6 +409,23 @@ class _StepCard extends StatelessWidget {
               }),
             ),
             if (s.usesMachine) ..._settings(context),
+            if (asking)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: LinearProgressIndicator(),
+              )
+            else if (onAskClaude != null &&
+                (s.status == TmStatus.toComplete ||
+                    s.status == TmStatus.notConverted))
+              Tooltip(
+                message:
+                    'Envoie cette étape et la liste d’ingrédients à Anthropic',
+                child: TextButton.icon(
+                  onPressed: onAskClaude,
+                  icon: const Icon(Icons.question_answer_outlined),
+                  label: const Text('Demander les réglages à Claude'),
+                ),
+              ),
           ],
         ),
       ),

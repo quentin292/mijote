@@ -72,7 +72,15 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
   - **Ollama** (modèle local sur votre ordinateur ou votre réseau) : rien ne sort de chez vous ;
   - **service compatible OpenAI** (LM Studio en local, ou un service distant comme OpenAI ou Mistral).
   
-  Si une IA est activée, seul le **texte public de la recette importée** (12 000 caractères maximum) lui est envoyé, et seulement si l'analyse locale ne suffit pas. Jamais votre bibliothèque, vos notes, vos photos, votre planning ni vos courses. La réponse de l'IA est vérifiée : un ingrédient absent du texte d'origine est marqué comme incertain.
+  Si l'une de ces deux IA est activée, seul le **texte public de la recette importée** (12 000 caractères maximum) lui est envoyé, et seulement si l'analyse locale ne suffit pas. Jamais votre bibliothèque, vos notes, vos photos, votre planning ni vos courses. La réponse de l'IA est vérifiée : un ingrédient absent du texte d'origine est marqué comme incertain.
+- **Assistant Claude, désactivé par défaut** (*Paramètres → Import et IA*), avec votre propre clé API Anthropic. Une fois activé, ces textes **quittent l'appareil** vers Anthropic :
+  - import Instagram ou TikTok, à chaque fois : légende et transcription, 12 000 caractères maximum ;
+  - autre lien, import incomplet, sur demande : texte trouvé sur la page ;
+  - question sur une recette : la question et cette recette ; sur la bibliothèque : trois recettes au plus, choisies sur l'appareil ;
+  - étape Thermomix, sur demande : l'étape et la liste d'ingrédients.
+
+  Jamais envoyés : photos, son des vidéos, notes, commentaires, planning, courses. Une réponse sans extrait retrouvé dans la recette est remplacée par « information non disponible ».
+- **Budget Claude** : 5 € par mois au maximum, réglable, compté par appareil. Un appel dont le coût maximal dépasse le reste n'est pas envoyé. C'est une estimation hors taxes, 1 $ comptant pour 1 € : elle ne garantit pas votre facture. Fixez aussi une limite de dépenses dans la [Console Anthropic](https://platform.claude.com/).
 - **Transcription audio** : le modèle Whisper est téléchargé depuis Hugging Face (vérifié par SHA-256) ; l'audio est récupéré depuis la plateforme de la vidéo, transcrit localement puis supprimé. Rien n'est envoyé à un service de transcription.
 - **Mises à jour** : simple lecture publique des versions sur GitHub (`api.github.com`), sans aucune donnée personnelle. Désactivable dans *Paramètres → À propos*.
 - La **clé API** éventuelle est stockée dans le coffre sécurisé du système (Gestionnaire d'identification Windows, Trousseau Apple). Elle n'est jamais dans le code source, la base, les sauvegardes ni la synchronisation.

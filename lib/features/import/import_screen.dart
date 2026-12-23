@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/icons.dart';
 import '../../domain/models.dart';
+import '../../import/ai/ai_provider.dart';
 import '../../import/import_service.dart';
 import '../../import/platform.dart';
 import '../editor/recipe_editor.dart';
@@ -32,6 +33,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   String _progress = '';
   ImportDraft? _draft;
   String? _clipboardUrl;
+  bool _askingClaude = false;
+
+  /// Change quand la fiche est remplacée, pour recréer le formulaire.
+  int _revision = 0;
 
   @override
   void initState() {
@@ -102,6 +107,65 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     });
   }
 
+  /// Import incomplet : relecture par Claude, à la demande seulement.
+  Future<void> _askClaude() async {
+    final draft = _draft!;
+    setState(() => _askingClaude = true);
+    String? error;
+    try {
+      final importer = await ref.read(servicesProvider).importer();
+      if (importer.claude == null) throw AiException('Claude est désactivé dans les paramètres.');
+      await importer.askClaude(draft);
+    } on AiException catch (e) {
+      error = e.message;
+    }
+    if (!mounted) return;
+    setState(() {
+      _askingClaude = false;
+      if (error == null) _revision++;
+    });
+    if (error != null) showMessage(context, error);
+  }
+
+  Widget _review(BuildContext context) {
+    final draft = _draft!;
+    final offer = ref.watch(claudeEnabledProvider) &&
+        !draft.usedAi &&
+        draft.status != ExtractionStatus.complete &&
+        (draft.sourceText ?? '').trim().isNotEmpty;
+    return Column(key: const ValueKey('review'), children: [
+      if (offer)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+          child: InfoBanner(
+            icon: Icons.question_answer_outlined,
+            title: 'Recette incomplète',
+            message: _askingClaude
+                ? 'Claude lit le texte, cela peut prendre une minute…'
+                : 'Claude peut relire le texte trouvé. Ce texte sera envoyé à Anthropic et la fiche ci-dessous, avec vos corrections, sera remplacée.',
+            trailing: _askingClaude
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                : TextButton(onPressed: _askClaude, child: const Text('Demander à Claude')),
+          ),
+        ),
+      Expanded(
+        child: AbsorbPointer(
+          absorbing: _askingClaude,
+          child: RecipeEditor(
+            key: ValueKey((draft, _revision)),
+            initial: draft.recipe,
+            draft: draft,
+            onSaved: (r) {
+              showMessage(context, 'Recette enregistrée dans votre carnet.');
+              context.go('/recette/${r.id}');
+            },
+            onCancel: () => setState(() => _phase = _Phase.input),
+          ),
+        ),
+      ),
+    ]);
+  }
+
   void _close() => context.canPop() ? context.pop() : context.go('/');
 
   @override
@@ -120,16 +184,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         child: switch (_phase) {
           _Phase.input => _input(context),
           _Phase.analyzing => _analyzing(context),
-          _Phase.review => RecipeEditor(
-              key: ValueKey(_draft),
-              initial: _draft!.recipe,
-              draft: _draft,
-              onSaved: (r) {
-                showMessage(context, 'Recette enregistrée dans votre carnet.');
-                context.go('/recette/${r.id}');
-              },
-              onCancel: () => setState(() => _phase = _Phase.input),
-            ),
+          _Phase.review => _review(context),
         },
       ),
     );
@@ -285,7 +340,8 @@ class _HowItWorks extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final settings = ref.watch(settingsProvider).value ?? const {};
-    final aiOn = (settings['ai.kind'] ?? 'none') != 'none' && (settings['ai.model'] ?? '').isNotEmpty;
+    final claudeOn = ref.watch(claudeEnabledProvider);
+    final aiOn = claudeOn || (settings['ai.kind'] ?? 'none') != 'none' && (settings['ai.model'] ?? '').isNotEmpty;
     Widget item(IconData i, String title, String text) => Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -314,7 +370,9 @@ class _HowItWorks extends ConsumerWidget {
           aiOn ? Icons.smart_toy_outlined : Icons.lock_outline_rounded,
           aiOn ? 'IA activée' : 'Analyse 100 % locale',
           aiOn
-              ? 'Le texte public de la recette est envoyé au fournisseur d\'IA configuré dans les paramètres.'
+              ? claudeOn
+                  ? 'Instagram et TikTok : la légende et la transcription sont envoyées à Claude (Anthropic). Autres liens : seulement si vous le demandez.'
+                  : 'Si l\'analyse locale ne suffit pas, le texte public de la recette est envoyé au fournisseur d\'IA configuré dans les paramètres.'
               : 'Aucune IA ni clé API : le texte est analysé sur votre appareil.',
         ),
         Text('Instagram et Facebook masquent souvent leurs contenus : activez la transcription audio et yt-dlp, ou utilisez « Coller le texte ».',
