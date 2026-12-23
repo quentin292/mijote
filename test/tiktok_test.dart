@@ -226,6 +226,21 @@ void main() {
       expect(d.recipe.notes, contains('dix minutes'));
     });
 
+    test('titre : le nom du plat, sauf s’il ne vient pas du texte', () async {
+      Future<String> titled(String title) async => (await ImportService(
+        fetcher: Fetcher(
+          client: _TikTok(page: _page('Tu vas te régaler ! Pennes au poulet')),
+        ),
+        claude: _FakeClaude({
+          'title': title,
+          'ingredients': ['Pennes', 'Poulet'],
+          'steps': <String>[],
+        }),
+      ).importUrl(_video)).recipe.title;
+      expect(await titled('Pennes au poulet'), 'Pennes au poulet');
+      expect(await titled('Tarte aux fraises'), startsWith('Tu vas te'));
+    });
+
     test('étapes mal reconnues : les sous-titres partent aussi', () async {
       final ai = _FakeClaude({
         'ingredients': ['500 g de carottes'],

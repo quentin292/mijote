@@ -279,6 +279,37 @@ void main() {
     });
   });
 
+  test('ingrédients : formules parlées retirées, produits conservés', () {
+    String simple(String line) {
+      final i = parseIngredientLine(line);
+      simplifyIngredient(i);
+      return formatIngredient(i);
+    }
+
+    expect({
+      for (final l in [
+        'Beau filet de poulet',
+        '2 beaux filets de poulet',
+        'Un petit peu de persil',
+        "Filet d'huile d'olive",
+        "1 filet d'huile d'olive",
+        "Un peu d'ail en poudre",
+        '200 g de petits pois',
+        'Filet de poulet',
+        'Bouillon de volaille',
+      ])
+        simple(l),
+    }, {
+      'Filet de poulet',
+      '2 filets de poulet',
+      'Persil',
+      "Huile d'olive",
+      'Ail en poudre',
+      '200 g de petits pois',
+      'Bouillon de volaille',
+    });
+  });
+
   group('questions', () {
     final soup = Recipe(
       title: 'Soupe de carottes',

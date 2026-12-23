@@ -87,6 +87,33 @@ Ingredient parseIngredientLine(String rawLine, {String? section}) {
   );
 }
 
+/// Retire du nom les formules parlées (« un petit peu de persil », « beau filet
+/// de poulet », « filet d'huile »). « Filet de poulet » et « petits pois », qui
+/// nomment un produit, sont conservés. [Ingredient.raw] garde le texte reçu.
+void simplifyIngredient(Ingredient ing) {
+  var name = ing.name.replaceFirst(
+    RegExp(r"^(?:(?:une?|des|du|de\s+la|les?|la)\s+)?(?:(?:beaux?|belles?|bons?|bonnes?)\s+)+", caseSensitive: false),
+    '',
+  );
+  final vague = RegExp(
+    r"^(?:une?\s+)?(?:(?:tout\s+)?(?:petit\s+)?peu\s+(?:de\s+|d['’]\s*)|(?:petit\s+|bon\s+)?filet\s+d['’]\s*(?=huile)|(?:petit\s+|bon\s+)?filet\s+de\s+(?=vinaigre|citron|jus))",
+    caseSensitive: false,
+  ).firstMatch(name);
+  if (vague != null) {
+    name = name.substring(vague.end);
+    // « 1 filet d'huile » : le 1 comptait le filet, pas l'huile.
+    if (ing.unit == null && ing.quantity == 1) ing.quantity = null;
+  }
+  final drizzle = ing.unit == 'filet' && (ing.quantity ?? 1) == 1;
+  if (drizzle && RegExp(r'^(?:huile|vinaigre|citron|jus)', caseSensitive: false).hasMatch(name)) {
+    ing.quantity = null;
+    ing.unit = null;
+  }
+  name = name.trim();
+  if (name.isEmpty) return;
+  ing.name = ing.quantity == null && ing.unit == null ? '${name[0].toUpperCase()}${name.substring(1)}' : name;
+}
+
 String capitalizeFirstIfLower(String s) => s; // conserve la casse d'origine
 
 /// Indique si une ligne ressemble à un ingrédient (quantité, unité, puce…).

@@ -141,7 +141,7 @@ class ImportService {
     }
     onProgress?.call('Relecture par Claude, cela peut prendre une minute…');
     try {
-      _applyAi(await structureWithAi(claude!, _textForClaude(draft)), draft, 'Claude');
+      _applyAi(await structureWithAi(claude!, _textForClaude(draft)), draft, 'Claude', replaceTitle: true);
       final r = draft.recipe;
       if (r.ingredients.isEmpty && r.steps.isEmpty) {
         draft.warnings.add(draft.transcript != null
@@ -159,7 +159,7 @@ class ImportService {
       ? d.sourceText ?? ''
       : [d.caption, 'Transcription de la vidéo :\n${d.transcript}'].whereType<String>().join('\n\n');
 
-  void _applyAi(ParsedRecipeText parsed, ImportDraft draft, String name) {
+  void _applyAi(ParsedRecipeText parsed, ImportDraft draft, String name, {bool replaceTitle = false}) {
     if (parsed.ingredients.isEmpty && parsed.steps.isEmpty) {
       draft.log.add('$name n\'a rien trouvé de plus dans le texte.');
       return;
@@ -169,7 +169,13 @@ class ImportService {
     final r = draft.recipe;
     if (parsed.ingredients.isNotEmpty) r.ingredients = parsed.ingredients;
     if (parsed.steps.isNotEmpty) r.steps = parsed.steps;
-    if (r.title.isEmpty) r.title = parsed.title ?? '';
+    // Sur un réseau, le titre local est une phrase d'accroche : l'IA donne le
+    // nom du plat, à condition qu'il reprenne des mots de la source.
+    final title = parsed.title?.trim() ?? '';
+    final source = normalizeForMatch('${draft.caption ?? ''} ${draft.sourceText ?? ''} ${draft.transcript ?? ''}');
+    if (r.title.isEmpty || (replaceTitle && significantWords(title).any((w) => source.contains(singularize(w))))) {
+      r.title = title;
+    }
     r.servings ??= parsed.servings;
     r.prepMinutes ??= parsed.prepMinutes;
     r.cookMinutes ??= parsed.cookMinutes;
