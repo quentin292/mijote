@@ -55,12 +55,15 @@ class ImportDraft {
 typedef ImportProgress = void Function(String step);
 
 class ImportService {
-  ImportService({Fetcher? fetcher, this.ai, this.claude, this.transcriber}) : fetcher = fetcher ?? Fetcher();
+  ImportService({Fetcher? fetcher, this.ai, this.claude, this.claudeKeyMissing = false, this.transcriber}) : fetcher = fetcher ?? Fetcher();
   final Fetcher fetcher;
   final AiProvider? ai;
 
   /// Claude, si l'utilisateur l'a activé.
   final AiProvider? claude;
+
+  /// Claude est activé, mais sa clé est absente ou illisible.
+  final bool claudeKeyMissing;
 
   /// Transcription locale de l'audio (Whisper), si activée par l'utilisateur.
   final Transcriber? transcriber;
@@ -84,6 +87,9 @@ class ImportService {
         case SourcePlatform.youtube:
           await _importSocial(url, platform, draft, onProgress);
           if (_claudeReads(platform) && !draft.fromLinkedSite) await _refineWithClaude(draft, onProgress);
+          if (claudeKeyMissing && _isClaudePlatform(platform)) {
+            draft.warnings.add('Claude est activé, mais sa clé est introuvable : enregistrez-la à nouveau dans Paramètres → Import et IA.');
+          }
       }
     } on FetchException catch (e) {
       draft.errorMessage = e.message;
@@ -112,8 +118,9 @@ class ImportService {
     return draft;
   }
 
-  bool _claudeReads(SourcePlatform p) =>
-      claude != null && (p == SourcePlatform.instagram || p == SourcePlatform.tiktok);
+  bool _claudeReads(SourcePlatform p) => claude != null && _isClaudePlatform(p);
+
+  bool _isClaudePlatform(SourcePlatform p) => p == SourcePlatform.instagram || p == SourcePlatform.tiktok;
 
   /// Relecture par Claude demandée par l'utilisateur après un import
   /// incomplet. Lève [AiException] si elle échoue ; la fiche reste alors telle
@@ -128,10 +135,20 @@ class ImportService {
   }
 
   Future<void> _refineWithClaude(ImportDraft draft, ImportProgress? onProgress) async {
-    if (_textForClaude(draft).trim().isEmpty) return;
+    if (_textForClaude(draft).trim().isEmpty) {
+      draft.warnings.add('Claude n\'a pas été appelé : il n\'y avait aucun texte à lire.');
+      return;
+    }
     onProgress?.call('Relecture par Claude, cela peut prendre une minute…');
     try {
-      _applyAi(await structureWithAi(claude!, _textForClaude(draft)), draft, 'Claude');
+      _applyAi(await structureWithAi(claude!, _textForClaude(draft)), draft, 'Claude', replaceTitle: true);
+      final r = draft.recipe;
+      if (r.ingredients.isEmpty && r.steps.isEmpty) {
+        draft.warnings.add(draft.transcript != null
+            ? 'Claude a lu la légende et la transcription, mais elles ne contiennent pas la recette.'
+            : 'Claude a lu la légende, mais elle ne contient pas la recette. Si elle est dite dans la vidéo, '
+                'activez la transcription dans Paramètres → Import et IA, puis relancez l\'import.');
+      }
     } on AiException catch (e) {
       draft.log.add('Claude non utilisé : ${e.message}');
       draft.warnings.add('Claude n\'a pas pu relire la recette : ${e.message}');
@@ -142,7 +159,7 @@ class ImportService {
       ? d.sourceText ?? ''
       : [d.caption, 'Transcription de la vidéo :\n${d.transcript}'].whereType<String>().join('\n\n');
 
-  void _applyAi(ParsedRecipeText parsed, ImportDraft draft, String name) {
+  void _applyAi(ParsedRecipeText parsed, ImportDraft draft, String name, {bool replaceTitle = false}) {
     if (parsed.ingredients.isEmpty && parsed.steps.isEmpty) {
       draft.log.add('$name n\'a rien trouvé de plus dans le texte.');
       return;
@@ -152,7 +169,13 @@ class ImportService {
     final r = draft.recipe;
     if (parsed.ingredients.isNotEmpty) r.ingredients = parsed.ingredients;
     if (parsed.steps.isNotEmpty) r.steps = parsed.steps;
-    if (r.title.isEmpty) r.title = parsed.title ?? '';
+    // Sur un réseau, le titre local est une phrase d'accroche : l'IA donne le
+    // nom du plat, à condition qu'il reprenne des mots de la source.
+    final title = parsed.title?.trim() ?? '';
+    final source = normalizeForMatch('${draft.caption ?? ''} ${draft.sourceText ?? ''} ${draft.transcript ?? ''}');
+    if (r.title.isEmpty || (replaceTitle && significantWords(title).any((w) => source.contains(singularize(w))))) {
+      r.title = title;
+    }
     r.servings ??= parsed.servings;
     r.prepMinutes ??= parsed.prepMinutes;
     r.cookMinutes ??= parsed.cookMinutes;
@@ -229,11 +252,20 @@ class ImportService {
     if (c.title != null) r.title = _cleanSiteTitle(c.title!);
     draft.caption = c.text;
 
-    final text = [c.text, if (c.transcript != null) 'Transcription :\n${c.transcript}']
+    // Sous-titres TikTok : du texte dit à l'oral, traité comme la
+    // transcription locale, qu'ils remplacent.
+    final spoken = p == SourcePlatform.tiktok ? c.transcript : null;
+    final text = [c.text, if (c.transcript != null && spoken == null) 'Transcription :\n${c.transcript}']
         .whereType<String>()
         .join('\n\n');
     if (text.trim().isEmpty) {
-      if (await _transcribe(url, p, c.text, draft, onProgress)) return;
+      if (spoken != null) {
+        if (await _useTranscript(spoken, c.text, draft, onProgress)) return;
+      } else if (await _transcribe(c.video ?? url, p, c.text, draft, onProgress)) {
+        return;
+      }
+      // Claude lira la transcription.
+      if (draft.transcript != null && _claudeReads(p)) return;
       draft.errorMessage = '${p.label} ne rend pas le texte de cette publication accessible. '
           'Copiez la légende et utilisez « Coller le texte », ou complétez la fiche à la main.';
       return;
@@ -267,9 +299,15 @@ class ImportService {
       }
     }
 
-    // La légende ne contient pas la recette : on écoute la vidéo.
-    if (r.ingredients.length < 2 || r.steps.isEmpty) {
-      await _transcribe(url, p, c.text, draft, onProgress);
+    // La légende ne contient pas la recette : on écoute la vidéo. Claude reçoit
+    // toujours les sous-titres : l'analyse locale peut prendre un ingrédient
+    // pour une étape et croire la légende complète.
+    if (r.ingredients.length < 2 || r.steps.isEmpty || (spoken != null && _claudeReads(p) && !draft.fromLinkedSite)) {
+      if (spoken != null) {
+        await _useTranscript(spoken, c.text, draft, onProgress);
+      } else {
+        await _transcribe(c.video ?? url, p, c.text, draft, onProgress);
+      }
     }
   }
 
@@ -288,8 +326,14 @@ class ImportService {
       draft.log.add('Transcription audio impossible : $e');
       return false;
     }
-    draft.transcript = transcript;
     draft.log.add('Audio de la vidéo transcrit sur cet appareil (${transcript.split(RegExp(r'\s+')).length} mots).');
+    return _useTranscript(transcript, caption, draft, onProgress);
+  }
+
+  /// Tire ingrédients et étapes de [transcript] (audio transcrit ou
+  /// sous-titres), sans remplacer ce que la légende a déjà donné.
+  Future<bool> _useTranscript(String transcript, String? caption, ImportDraft draft, ImportProgress? onProgress) async {
+    draft.transcript = transcript;
     final r = draft.recipe;
     final before = (r.ingredients.length, r.steps.length);
     final keepIngredients = r.ingredients;

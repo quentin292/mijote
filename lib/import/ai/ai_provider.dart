@@ -155,6 +155,19 @@ Règles impératives :
 - Si une information est absente du texte, mets null.
 - Si une information est déduite ou ambiguë, mets "uncertain": true sur l'élément.
 - Garde la langue d'origine du texte.
+- Une transcription automatique contient des mots mal entendus : écris le bon mot de cuisine quand la légende
+  ou le contexte le donne sans doute possible (« pénés » devient « pennes »). Sinon, mets "uncertain": true.
+- « 1 fois », « 1 poêle » ou « 1 belle sauce » ne sont pas des quantités d'ingrédient.
+Titre : le nom du plat, court et appétissant (« Penne crémeuses au poulet »), formé avec les mots du texte.
+Pas de phrase d'accroche, d'émoji, de mot-dièse ni de nom d'auteur.
+Ingrédients : une ligne par ingrédient, sans doublon, avec sa quantité chiffrée si elle est donnée, puis son nom simple.
+- Retire les adjectifs d'ambiance, les formules parlées et les quantités vagues :
+  « un beau filet de poulet » devient « 1 filet de poulet », « un petit peu de persil » devient « Persil »,
+  « un filet d'huile d'olive » devient « Huile d'olive ».
+- Garde ce qui change le produit à acheter : « ail en poudre », « crème liquide entière », « persil plat ».
+- Pas d'émoji, de commentaire ni de préparation (« émincé », « à température ambiante ») : cela va dans les étapes.
+Étapes : phrases courtes et claires, à l'impératif, dans l'ordre, une action principale par étape, sans bavardage.
+Garde tous les temps, températures et quantités donnés.
 Réponds uniquement avec un objet JSON de la forme :
 {"title": string|null, "servings": int|null, "prepMinutes": int|null, "cookMinutes": int|null,
  "ingredients": [{"line": "texte complet de l'ingrédient avec quantité et unité", "uncertain": bool}],
@@ -192,6 +205,7 @@ Future<ParsedRecipeText> structureWithAi(AiProvider ai, String sourceText) async
     final line = '${m['line'] ?? m['name'] ?? ''}'.trim();
     if (line.isEmpty) continue;
     final ing = parseIngredientLine(line);
+    simplifyIngredient(ing);
     // Garde-fou anti-invention : l'ingrédient doit apparaître dans la source.
     final key = significantWords(ing.name).firstOrNull;
     final present = key == null || folded.contains(key) || folded.contains(singularize(key));
