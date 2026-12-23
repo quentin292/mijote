@@ -147,3 +147,10 @@ String formatQuantity(Ingredient ing, {double factor = 1}) {
   final label = unitDef?.label(qMax ?? q) ?? ing.unit!;
   return '$number $label';
 }
+
+/// Texte éditable d'un ingrédient (« 300 g pâtes, cuites »).
+String ingredientToText(Ingredient i) {
+  // « 250 g de farine » : relu sans perte par parseIngredientLine.
+  final parts = formatIngredient(i);
+  return i.note == null ? parts : '$parts, ${i.note}';
+}

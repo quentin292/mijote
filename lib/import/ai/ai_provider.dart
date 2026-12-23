@@ -161,6 +161,11 @@ Réponds uniquement avec un objet JSON de la forme :
  "steps": [{"text": string, "uncertain": bool}]}
 ''';
 
+/// Nombres écrits en chiffres dans [text].
+Set<String> numbersIn(String text) => {
+      for (final m in RegExp(r'\d+(?:[.,]\d+)?').allMatches(text)) m.group(0)!.replaceAll(',', '.'),
+    };
+
 /// Demande à l'IA de structurer le texte, puis vérifie la réponse.
 Future<ParsedRecipeText> structureWithAi(AiProvider ai, String sourceText) async {
   final text = sourceText.length > 12000 ? sourceText.substring(0, 12000) : sourceText;
@@ -181,6 +186,7 @@ Future<ParsedRecipeText> structureWithAi(AiProvider ai, String sourceText) async
     cookMinutes: (j['cookMinutes'] as num?)?.toInt(),
   );
   final folded = normalizeForMatch(sourceText);
+  final numbers = numbersIn(sourceText);
   for (final e in (j['ingredients'] as List?) ?? const []) {
     final m = e is Map ? e : {'line': '$e'};
     final line = '${m['line'] ?? m['name'] ?? ''}'.trim();
@@ -189,16 +195,23 @@ Future<ParsedRecipeText> structureWithAi(AiProvider ai, String sourceText) async
     // Garde-fou anti-invention : l'ingrédient doit apparaître dans la source.
     final key = significantWords(ing.name).firstOrNull;
     final present = key == null || folded.contains(key) || folded.contains(singularize(key));
-    ing.uncertain = (m['uncertain'] == true) || !present;
+    // … et ses quantités aussi.
+    ing.uncertain = (m['uncertain'] == true) || !present || !numbers.containsAll(numbersIn(line));
     result.ingredients.add(ing);
   }
   for (final e in (j['steps'] as List?) ?? const []) {
     final m = e is Map ? e : {'text': '$e'};
     final t = '${m['text'] ?? ''}'.trim();
     if (t.isEmpty) continue;
-    result.steps.add(RecipeStep(text: t, uncertain: m['uncertain'] == true));
+    result.steps.add(RecipeStep(text: t, uncertain: m['uncertain'] == true || !numbers.containsAll(numbersIn(t))));
   }
-  if (result.ingredients.any((i) => i.uncertain)) {
+  if (sourceText.length > text.length) {
+    result.warnings.add('Texte trop long : l\'IA n\'a lu que les 12 000 premiers caractères.');
+  }
+  if (result.servings != null && !numbers.contains('${result.servings}')) {
+    result.warnings.add('Nombre de portions déduit par l\'IA : à vérifier.');
+  }
+  if (result.ingredients.any((i) => i.uncertain) || result.steps.any((s) => s.uncertain)) {
     result.warnings.add('L\'IA a signalé des éléments incertains : vérifiez les lignes marquées.');
   }
   return result;

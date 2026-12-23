@@ -56,7 +56,7 @@ La restauration passe par la même fusion que la synchronisation : rien n'est é
 3. Données structurées **schema.org/Recipe** (JSON-LD ou microdonnées) quand le site en fournit.
 4. Sinon, contenus publics propres à chaque réseau : oEmbed TikTok/YouTube, description et sous-titres YouTube, légende Instagram (`og:description`), lien source Pinterest, métadonnées Facebook ; liens de recette présents dans une légende suivis.
 5. Analyse locale du texte : sections, listes, quantités (fractions, plages, nombres en lettres), unités françaises et anglaises, étapes numérotées, filtrage des appels à s'abonner.
-6. IA optionnelle si configurée et si l'analyse locale est incomplète ; ses résultats sont contrôlés contre le texte source.
+6. IA optionnelle si configurée et si l'analyse locale est incomplète. Claude, s'il est activé, relit chaque import Instagram et TikTok, et les autres liens à la demande. Les résultats sont contrôlés contre le texte source : ingrédient ou nombre absent, ligne « à vérifier ».
 7. Statut calculé, avertissements, **aperçu modifiable** ; détection des doublons à l'enregistrement.
 
 Principe : **aucune invention**. Ce qui n'est pas trouvé reste vide ; ce qui est douteux est marqué « à vérifier ».
@@ -66,6 +66,12 @@ Principe : **aucune invention**. Ce qui n'est pas trouvé reste vide ; ce qui es
 `lib/domain/thermomix.dart` (pur Dart, sans IA ni réseau) découpe chaque étape en actions, reprend les réglages écrits dans la recette, puis complète avec des repères Vorwerk (2021 et 2023) quand l'action, l'aliment et le poids correspondent, dans les limites du manuel TM7 (2025). Les sources sont citées en tête du fichier. Chaque valeur garde sa provenance (`TmOrigin` : recette, suggestion, suggestion IA, saisi). Sans correspondance, la valeur reste vide. `ThermomixStep.problems` refuse les réglages hors limites du mode manuel.
 
 `lib/features/thermomix/` est l'écran de relecture. L'enregistrement crée une recette séparée (nouveaux identifiants, étiquette « Thermomix ») ; les réglages sont écrits dans le texte de l'étape, donc sans changement de la base ni de la synchronisation.
+
+## Assistant Claude
+
+`lib/import/ai/claude.dart` appelle l'API Messages en HTTP (pas de SDK Anthropic officiel pour Dart), modèle `claude-haiku-5-5`, effort `low`, réponses en JSON imposé. Clé dans le coffre système (`claude.apiKey`), jamais dans la base, les sauvegardes, les journaux ou les erreurs.
+
+`ClaudeBudget` réserve le coût maximal avant l'envoi (taille de la requête en octets, qui majore les tokens, plus `max_tokens`), puis le remplace par l'usage renvoyé. Erreur HTTP : rien n'est compté. Réponse perdue : la réservation reste comptée. Réglages `claude.*` locaux, non synchronisés.
 
 ## Synchronisation
 

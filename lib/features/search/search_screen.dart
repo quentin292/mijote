@@ -10,6 +10,7 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/recipe_card.dart';
 import '../../core/widgets/recipe_image.dart';
 import '../../domain/search.dart';
+import '../assistant/question_dialog.dart';
 
 /// « Que cuisiner ? » : recherche par ingrédients disponibles ou par phrase.
 class SearchScreen extends ConsumerStatefulWidget {
@@ -108,6 +109,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       child: Text('Résultats issus uniquement de votre bibliothèque. Aucune recette n\'est inventée.', style: t.bodySmall),
                     ),
                   ]),
+                  if (ref.watch(claudeEnabledProvider))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => askClaudeDialog(context),
+                        icon: const Icon(Icons.question_answer_outlined),
+                        label: const Text('Demander à Claude'),
+                      ),
+                    ),
                   const SizedBox(height: 18),
                 ]),
               ),

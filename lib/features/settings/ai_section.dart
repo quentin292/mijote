@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/widgets/common.dart';
 import '../../import/ai/ai_provider.dart';
+import 'claude_section.dart';
 import 'settings_widgets.dart';
 import 'transcription_section.dart';
 
@@ -125,8 +126,9 @@ class _AiSectionState extends ConsumerState<AiSection> {
         ],
       ),
       const TranscriptionSection(),
+      const ClaudeSection(),
       SettingsCard(
-        title: 'Assistant IA (facultatif)',
+        title: 'Autre IA (facultatif)',
         subtitle: 'Une IA peut aider à structurer un texte de recette désordonné. Elle n\'est utilisée que si vous l\'activez ici.',
         children: [
           RadioGroup<AiKind>(

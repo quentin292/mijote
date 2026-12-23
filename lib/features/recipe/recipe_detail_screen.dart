@@ -14,6 +14,7 @@ import '../../domain/models.dart';
 import '../../domain/quantity.dart';
 import '../../domain/shopping_aggregator.dart';
 import '../../domain/thermomix.dart';
+import '../assistant/question_dialog.dart';
 import 'recipe_actions.dart';
 
 class RecipeDetailScreen extends ConsumerStatefulWidget {
@@ -220,6 +221,8 @@ class _MoreMenu extends ConsumerWidget {
         switch (v) {
           case 'edit':
             context.push('/recette/${recipe.id}/modifier');
+          case 'claude':
+            await askClaudeDialog(context, recipe: recipe);
           case 'thermomix':
             context.push('/recette/${recipe.id}/thermomix');
           case 'copy':
@@ -245,6 +248,9 @@ class _MoreMenu extends ConsumerWidget {
         if (recipe.steps.isNotEmpty && !isThermomixVersion(recipe))
           const PopupMenuItem(
               value: 'thermomix', child: ListTile(leading: Icon(Icons.blender_outlined), title: Text('Adapter pour Thermomix TM7'))),
+        if (ref.read(claudeEnabledProvider))
+          const PopupMenuItem(
+              value: 'claude', child: ListTile(leading: Icon(Icons.question_answer_outlined), title: Text('Demander à Claude'))),
         const PopupMenuItem(value: 'collections', child: ListTile(leading: Icon(Icons.bookmark_add_outlined), title: Text('Collections'))),
         const PopupMenuItem(value: 'copy', child: ListTile(leading: Icon(Icons.copy_rounded), title: Text('Copier la recette'))),
         const PopupMenuDivider(),

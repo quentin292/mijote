@@ -45,6 +45,10 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
   };
 });
 
+/// Claude est-il activé sur cet appareil ? (réglage local, non synchronisé)
+final claudeEnabledProvider = Provider<bool>(
+    (ref) => (ref.watch(settingsProvider).value ?? const {})['claude.enabled'] == '1');
+
 /// Palette de couleurs choisie sur cet appareil (réglage local, non synchronisé).
 final paletteProvider = Provider<AppPalette>((ref) {
   final s = ref.watch(settingsProvider).value ?? const {};
