@@ -74,6 +74,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
   - **service compatible OpenAI** (LM Studio en local, ou un service distant comme OpenAI ou Mistral).
   
   Si l'une de ces deux IA est activée, seul le **texte public de la recette importée** (12 000 caractères maximum) lui est envoyé, et seulement si l'analyse locale ne suffit pas. Jamais votre bibliothèque, vos notes, vos photos, votre planning ni vos courses. La réponse de l'IA est vérifiée : un ingrédient absent du texte d'origine est marqué comme incertain.
+- **Photo similaire** (bouton de la fiche en modification) : le nom du plat est envoyé à Wikimedia Commons et Openverse quand vous lancez la recherche. L'auteur et la licence de la photo choisie sont ajoutés aux notes.
 - **Assistant Claude, désactivé par défaut** (*Paramètres → Import et IA*), avec votre propre clé API Anthropic. Une fois activé, ces textes **quittent l'appareil** vers Anthropic :
   - import Instagram ou TikTok, à chaque fois : légende et transcription, 12 000 caractères maximum ;
   - autre lien, import incomplet, sur demande : texte trouvé sur la page ;

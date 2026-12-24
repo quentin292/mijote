@@ -60,10 +60,10 @@ class Fetcher {
     return FetchedPage(finalUrl, body, res.statusCode, res.headers['content-type']);
   }
 
-  Future<Uint8List?> getBytes(String url, {int maxSize = 10 * 1024 * 1024}) async {
+  Future<Uint8List?> getBytes(String url, {int maxSize = 10 * 1024 * 1024, Map<String, String>? headers}) async {
     try {
       final req = http.Request('GET', Uri.parse(url))
-        ..headers['User-Agent'] = desktopUa;
+        ..headers.addAll({'User-Agent': desktopUa, ...?headers});
       final res = await _client.send(req).timeout(const Duration(seconds: 20));
       if (res.statusCode >= 400) return null;
       return await _readLimited(res.stream, const Duration(seconds: 30), max: maxSize);

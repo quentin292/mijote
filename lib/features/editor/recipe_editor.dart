@@ -13,6 +13,7 @@ import '../../domain/duplicates.dart';
 import '../../domain/ingredient_parser.dart';
 import '../../domain/models.dart';
 import '../../import/import_service.dart';
+import 'photo_dialog.dart';
 
 class _IngRow {
   _IngRow({String text = '', this.isSection = false, this.uncertain = false, this.id}) : ctrl = TextEditingController(text: text);
@@ -273,6 +274,20 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
       _newImage = bytes;
       _removeImage = false;
       _dirty = true;
+    });
+  }
+
+  Future<void> _findPhoto() async {
+    final found = await findPhotoDialog(context, query: _title.text.trim());
+    if (found == null || !mounted) return;
+    setState(() {
+      _newImage = found.bytes;
+      _removeImage = false;
+      _dirty = true;
+      // Les licences libres demandent de citer l'auteur. Une seule mention,
+      // même après plusieurs essais.
+      final kept = _notes.text.split('\n').where((l) => !l.startsWith('Photo d\'illustration : '));
+      _notes.text = [...kept, found.photo.credit].join('\n').trim();
     });
   }
 
@@ -677,6 +692,12 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
           ),
         ],
       ]),
+      const SizedBox(height: 4),
+      TextButton.icon(
+        onPressed: _findPhoto,
+        icon: const Icon(Icons.image_search_rounded, size: 19),
+        label: const Text('Trouver une photo similaire'),
+      ),
     ]);
   }
 
