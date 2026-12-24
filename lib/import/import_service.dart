@@ -19,6 +19,7 @@ import '../domain/models.dart';
 import '../domain/recipe_text_parser.dart';
 import '../domain/spoken_recipe_parser.dart';
 import 'ai/ai_provider.dart';
+import 'ai/claude.dart';
 import 'media/transcriber.dart';
 import 'fetcher.dart';
 import 'html_meta.dart';
@@ -43,6 +44,11 @@ class ImportDraft {
   /// La fiche vient d'une recette structurée ouverte depuis la légende.
   bool fromLinkedSite = false;
   List<String> keywords = [];
+
+  /// Proposés par Claude : catégories de l'utilisateur, et ingrédients
+  /// principaux à ajouter comme tags.
+  List<String> categories = [];
+  List<String> mainIngredients = [];
   String? categoryHint;
   bool usedAi = false;
 
@@ -55,7 +61,7 @@ class ImportDraft {
 typedef ImportProgress = void Function(String step);
 
 class ImportService {
-  ImportService({Fetcher? fetcher, this.ai, this.claude, this.claudeKeyMissing = false, this.transcriber}) : fetcher = fetcher ?? Fetcher();
+  ImportService({Fetcher? fetcher, this.ai, this.claude, this.claudeKeyMissing = false, this.comparer, this.categories = const [], this.transcriber}) : fetcher = fetcher ?? Fetcher();
   final Fetcher fetcher;
   final AiProvider? ai;
 
@@ -64,6 +70,12 @@ class ImportService {
 
   /// Claude est activé, mais sa clé est absente ou illisible.
   final bool claudeKeyMissing;
+
+  /// Compare la recette à d'autres sites, si l'utilisateur l'accepte.
+  final ClaudeClient? comparer;
+
+  /// Noms des catégories parmi lesquelles choisir.
+  final List<String> categories;
 
   /// Transcription locale de l'audio (Whisper), si activée par l'utilisateur.
   final Transcriber? transcriber;
@@ -87,6 +99,7 @@ class ImportService {
         case SourcePlatform.youtube:
           await _importSocial(url, platform, draft, onProgress);
           if (_claudeReads(platform) && !draft.fromLinkedSite) await _refineWithClaude(draft, onProgress);
+          if (_isClaudePlatform(platform)) await _compare(draft, onProgress);
           if (claudeKeyMissing && _isClaudePlatform(platform)) {
             draft.warnings.add('Claude est activé, mais sa clé est introuvable : enregistrez-la à nouveau dans Paramètres → Import et IA.');
           }
@@ -114,6 +127,7 @@ class ImportService {
     final draft = ImportDraft(Recipe(sourceUrl: sourceUrl, sourcePlatform: platform));
     await _structureText(text, draft, onProgress);
     if (_claudeReads(platform)) await _refineWithClaude(draft, onProgress);
+    if (_isClaudePlatform(platform)) await _compare(draft, onProgress);
     _finalize(draft);
     return draft;
   }
@@ -131,7 +145,33 @@ class ImportService {
       throw AiException('Claude n\'a trouvé ni ingrédient ni étape dans ce texte.');
     }
     _applyAi(parsed, draft, 'Claude');
+    await _compare(draft, null);
     _finalize(draft);
+  }
+
+  /// Recherche de recettes similaires. Un échec laisse la fiche telle quelle.
+  Future<void> _compare(ImportDraft draft, ImportProgress? onProgress) async {
+    final c = comparer;
+    final r = draft.recipe;
+    if (c == null || r.ingredients.isEmpty) return;
+    onProgress?.call('Comparaison avec des recettes similaires, cela peut prendre une minute…');
+    try {
+      final found = await c.completeRecipe(r, categories);
+      draft.categories = found.categories;
+      draft.mainIngredients = found.mainIngredients;
+      draft.warnings.addAll(found.warnings);
+      for (final line in found.notes) {
+        r.notes = _appendNote(r.notes, line);
+      }
+      final compared = found.notes.where((n) => n.startsWith('Recette comparée')).length;
+      draft.log.add(compared == 0
+          ? 'Aucune recette assez proche trouvée sur d\'autres sites : aucune quantité reprise.'
+          : 'Recette comparée à $compared recette${compared > 1 ? 's' : ''} similaire${compared > 1 ? 's' : ''}.');
+      draft.log.add('Coût estimé de la comparaison : ${formatEuros(c.lastCost)}.');
+    } on AiException catch (e) {
+      draft.log.add('Comparaison impossible : ${e.message}');
+      draft.warnings.add('La recette n\'a pas été comparée à d\'autres sites : ${e.message}');
+    }
   }
 
   Future<void> _refineWithClaude(ImportDraft draft, ImportProgress? onProgress) async {

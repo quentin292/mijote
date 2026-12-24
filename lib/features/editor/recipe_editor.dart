@@ -94,6 +94,12 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
       final match = tags.where((t) => t.name.toLowerCase() == k.toLowerCase()).firstOrNull;
       if (match != null) _tagNames.add(match.name);
     }
+    _tagNames.addAll(widget.draft?.mainIngredients ?? const []);
+    final proposed = widget.draft?.categories ?? const [];
+    if (proposed.isNotEmpty && r.categoryIds.isEmpty) {
+      final cats = ref.read(categoriesProvider).value ?? const [];
+      r.categoryIds.addAll([for (final c in cats) if (proposed.contains(c.name)) c.id]);
+    }
     if (widget.draft?.categoryHint != null && r.categoryIds.isEmpty) {
       final cats = ref.read(categoriesProvider).value ?? const [];
       final hint = widget.draft!.categoryHint!.toLowerCase();

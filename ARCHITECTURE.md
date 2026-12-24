@@ -56,7 +56,7 @@ La restauration passe par la même fusion que la synchronisation : rien n'est é
 3. Données structurées **schema.org/Recipe** (JSON-LD ou microdonnées) quand le site en fournit.
 4. Sinon, contenus publics propres à chaque réseau : légende et sous-titres TikTok (données JSON de la page, oEmbed en secours), oEmbed YouTube, description et sous-titres YouTube, légende Instagram (`og:description`), lien source Pinterest, métadonnées Facebook ; liens de recette présents dans une légende suivis.
 5. Analyse locale du texte : sections, listes, quantités (fractions, plages, nombres en lettres), unités françaises et anglaises, étapes numérotées, filtrage des appels à s'abonner.
-6. IA optionnelle si configurée et si l'analyse locale est incomplète. Claude, s'il est activé, relit chaque import Instagram et TikTok, et les autres liens à la demande. Les résultats sont contrôlés contre le texte source : ingrédient ou nombre absent, ligne « à vérifier ».
+6. IA optionnelle si configurée et si l'analyse locale est incomplète. Claude, s'il est activé, relit chaque import Instagram et TikTok, et les autres liens à la demande. Les résultats sont contrôlés contre le texte source : ingrédient ou nombre absent, ligne « à vérifier ». Un second appel (`recipe_completion.dart`) compare la fiche à des recettes trouvées sur le Web : la similarité est vérifiée dans le code et rien de ce que dit la source n'est remplacé.
 7. Statut calculé, avertissements, **aperçu modifiable** ; détection des doublons à l'enregistrement.
 
 Principe : **aucune invention**. Ce qui n'est pas trouvé reste vide ; ce qui est douteux est marqué « à vérifier ».
