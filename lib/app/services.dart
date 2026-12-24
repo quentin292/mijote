@@ -183,6 +183,9 @@ class AppServices {
       ai: AiProvider.fromConfig(cfg),
       claude: reader,
       claudeKeyMissing: reader == null && await repo.getSetting('claude.enabled') == '1',
+      // Activée avec Claude, sauf si l'utilisateur l'a coupée.
+      comparer: await repo.getSetting('claude.compare') == '0' ? null : reader,
+      categories: [for (final c in await repo.loadCategories()) c.name],
       transcriber: tr,
     );
   }

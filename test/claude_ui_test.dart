@@ -84,7 +84,8 @@ void main() {
     tester,
   ) async {
     await show(tester, const ClaudeSection());
-    SwitchListTile toggle() => tester.widget(find.byType(SwitchListTile));
+    SwitchListTile toggle() =>
+        tester.widget(find.widgetWithText(SwitchListTile, 'Utiliser Claude'));
     if (!AppServices.secureStorageAvailable) {
       expect(find.text('Coffre sécurisé indisponible'), findsOneWidget);
       expect(toggle().onChanged, isNull);

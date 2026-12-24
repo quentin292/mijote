@@ -236,6 +236,23 @@ class _ClaudeSectionState extends ConsumerState<ClaudeSection> {
                 : null,
           ),
         ),
+        Material(
+          type: MaterialType.transparency,
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Comparer avec d’autres recettes'),
+            subtitle: const Text(
+              'À l’import, Claude cherche des recettes similaires sur le Web '
+              'pour vérifier et compléter la fiche. Environ 1 à 3 centimes '
+              'par recette.',
+            ),
+            value: enabled && _hasKey && settings['claude.compare'] != '0',
+            onChanged: enabled && _hasKey
+                ? (v) =>
+                      _services.repo.setSetting('claude.compare', v ? '1' : '0')
+                : null,
+          ),
+        ),
         const SizedBox(height: 8),
         const InfoBanner(
           icon: Icons.cloud_upload_outlined,
@@ -246,7 +263,9 @@ class _ClaudeSectionState extends ConsumerState<ClaudeSection> {
               'transcription (12 000 caractères au plus). Autre lien : le '
               'texte de la page, seulement si vous le demandez. Question : la '
               'question et la recette, ou trois recettes au plus. Thermomix : '
-              'l’étape et la liste d’ingrédients.\n'
+              'l’étape et la liste d’ingrédients. Comparaison : la recette '
+              'importée et vos noms de catégories ; Claude envoie des mots du '
+              'plat à un moteur de recherche.\n'
               'Jamais envoyés : photos, son des vidéos, notes, commentaires, '
               'planning et courses.',
         ),

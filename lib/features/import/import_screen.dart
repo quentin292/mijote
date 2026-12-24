@@ -365,7 +365,7 @@ class _HowItWorks extends ConsumerWidget {
             'Données structurées des sites de cuisine, légendes et descriptions publiques, sous-titres YouTube, '
                 'et si besoin l\'audio de la vidéo transcrit sur cet appareil (à activer dans Paramètres).'),
         item(Icons.fact_check_outlined, 'Rien n\'est inventé',
-            'Les éléments introuvables restent vides et les éléments douteux sont signalés pour vérification.'),
+            'Ce qui vient de la source n\'est jamais remplacé. Les valeurs estimées par Claude et les éléments douteux sont signalés pour vérification.'),
         item(
           aiOn ? Icons.smart_toy_outlined : Icons.lock_outline_rounded,
           aiOn ? 'IA activée' : 'Analyse 100 % locale',

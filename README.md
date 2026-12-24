@@ -77,6 +77,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 - **Photo similaire** (bouton de la fiche en modification) : le nom du plat est envoyé à Wikimedia Commons et Openverse quand vous lancez la recherche. L'auteur et la licence de la photo choisie sont ajoutés aux notes.
 - **Assistant Claude, désactivé par défaut** (*Paramètres → Import et IA*), avec votre propre clé API Anthropic. Une fois activé, ces textes **quittent l'appareil** vers Anthropic :
   - import Instagram ou TikTok, à chaque fois : légende et transcription, 12 000 caractères maximum ;
+  - comparaison avec d'autres recettes, à chaque import relu par Claude (réglable) : la recette importée et vos noms de catégories. Claude cherche alors le plat sur le Web (deux recherches au plus, environ 1 à 3 centimes). Les portions, temps, quantités et précisions ajoutés sont marqués « estimé » et les sites cités dans les notes ;
   - autre lien, import incomplet, sur demande : texte trouvé sur la page ;
   - question sur une recette : la question et cette recette ; sur la bibliothèque : trois recettes au plus, choisies sur l'appareil ;
   - étape Thermomix, sur demande : l'étape et la liste d'ingrédients.
