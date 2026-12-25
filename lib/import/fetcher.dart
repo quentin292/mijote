@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 class FetchException implements Exception {
@@ -34,7 +35,8 @@ class Fetcher {
       ..followRedirects = true
       ..maxRedirects = 8
       ..headers.addAll({
-        'User-Agent': desktopUa,
+        // Dans un navigateur, cet en-tête ferait refuser la requête (CORS).
+        if (!kIsWeb) 'User-Agent': desktopUa,
         'Accept': 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
         'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.7',
         ...?headers,
@@ -45,7 +47,9 @@ class Fetcher {
     } on TimeoutException {
       throw FetchException('Le site met trop de temps à répondre.');
     } catch (e) {
-      throw FetchException('Impossible de joindre le site. Vérifiez votre connexion Internet.');
+      throw FetchException(kIsWeb
+          ? 'Ce site ne se laisse pas lire par une page web.'
+          : 'Impossible de joindre le site. Vérifiez votre connexion Internet.');
     }
     final bytes = await _readLimited(res.stream, timeout);
     final body = _decode(bytes, res.headers['content-type']);
@@ -63,7 +67,7 @@ class Fetcher {
   Future<Uint8List?> getBytes(String url, {int maxSize = 10 * 1024 * 1024, Map<String, String>? headers}) async {
     try {
       final req = http.Request('GET', Uri.parse(url))
-        ..headers.addAll({'User-Agent': desktopUa, ...?headers});
+        ..headers.addAll({if (!kIsWeb) 'User-Agent': desktopUa, ...?headers});
       final res = await _client.send(req).timeout(const Duration(seconds: 20));
       if (res.statusCode >= 400) return null;
       return await _readLimited(res.stream, const Duration(seconds: 30), max: maxSize);

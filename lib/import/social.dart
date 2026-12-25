@@ -2,7 +2,8 @@
 ///
 /// Ces plateformes limitent l'accès automatique : on n'utilise que ce
 /// qu'elles exposent publiquement (oEmbed, métadonnées, description,
-/// sous-titres publics). Aucun contournement de connexion.
+/// sous-titres publics). Aucun contournement de connexion : une publication
+/// privée reste illisible.
 library;
 
 import 'dart:convert';
@@ -30,9 +31,15 @@ class SocialContent {
   final List<String> log = [];
 }
 
+/// Lecture d'une publication par yt-dlp (voir `YtDlpManager.describe`).
+typedef PostReader = Future<Map<String, dynamic>> Function(String url);
+
 class SocialExtractor {
-  SocialExtractor(this.fetcher);
+  SocialExtractor(this.fetcher, {this.readPost});
   final Fetcher fetcher;
+
+  /// Null sur téléphone, ou si yt-dlp n'est pas installé.
+  final PostReader? readPost;
 
   /// La page publique contient la légende, l'auteur, l'image et les
   /// sous-titres. oEmbed n'est qu'un secours : il répond souvent sans légende.
@@ -127,6 +134,9 @@ class SocialExtractor {
       final a = RegExp(r'-\s*([\w.]+)\s+(?:on|le)\s').firstMatch(d);
       if (a != null) c.author ??= a.group(1);
     }
+    if (c.text == null) await _fillFromPost(c, url);
+    // Sans légende, le titre de la page est « Instagram ».
+    if (c.title?.trim() == 'Instagram') c.title = null;
     if (c.text == null) {
       c.log.add('Instagram n\'a pas exposé la légende publiquement (connexion souvent exigée).');
     }
@@ -136,6 +146,7 @@ class SocialExtractor {
   Future<SocialContent> facebook(String url) async {
     final c = SocialContent(video: url);
     await _fillFromMeta(c, url);
+    if (c.text == null) await _fillFromPost(c, url);
     if (c.text == null) {
       c.log.add('Facebook n\'a pas exposé le texte publiquement (connexion souvent exigée).');
     }
@@ -236,6 +247,25 @@ class SocialExtractor {
       return cleanSpaces(buf.toString().replaceAll('\n', ' '));
     } catch (_) {
       return null;
+    }
+  }
+
+  /// La page n'a pas donné la légende : essai avec yt-dlp.
+  Future<void> _fillFromPost(SocialContent c, String url) async {
+    final read = readPost;
+    if (read == null) return;
+    try {
+      final j = await read(url);
+      // Un carrousel de photos est décrit comme une liste.
+      final text = '${j['description'] ?? ''}'.trim();
+      if (text.isNotEmpty) {
+        c.text = text;
+        c.log.add('Légende lue avec yt-dlp.');
+      }
+      if (j['uploader'] ?? j['channel'] case final String name when name.isNotEmpty) c.author ??= name;
+      if (j['thumbnail'] case final String image when image.startsWith('http')) c.image ??= image;
+    } catch (e) {
+      c.log.add('yt-dlp : $e');
     }
   }
 

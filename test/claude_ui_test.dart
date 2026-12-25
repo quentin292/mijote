@@ -112,6 +112,7 @@ void main() {
       find.widgetWithText(TextField, 'Limite par mois'),
       '12',
     );
+    await tester.ensureVisible(find.text('Enregistrer le budget'));
     await tester.tap(find.text('Enregistrer le budget'));
     await tester.pump();
     expect(find.textContaining('entre 0 et 5'), findsOneWidget);

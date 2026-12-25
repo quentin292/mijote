@@ -33,7 +33,11 @@ Rien à installer, ni Mac, ni Sideloadly. Il faut que l'ordinateur soit relié �
 2. Scannez le code avec l'iPhone, ouvrez le lien dans **Safari**, puis **Partager → Sur l'écran d'accueil**.
 3. Ouvrez Clairemomix avec sa nouvelle icône : vos recettes arrivent.
 
-La page s'ouvre aussi sans connexion après une première visite. Elle ne peut pas lire TikTok ou Instagram : un lien collé sur l'iPhone est envoyé à l'ordinateur, qui complète la recette dès que Clairemomix y est ouvert.
+La page s'ouvre aussi sans connexion après une première visite. Elle importe seule, sans l'ordinateur :
+- un texte collé, sans rien activer ;
+- avec Claude (*Paramètres → Import et IA*, une clé API réservée au téléphone) : l'adresse d'un site de cuisine, des captures d'écran, ou une recette similaire cherchée d'après le nom du plat.
+
+Une page web ne peut ni lire une vidéo TikTok, Instagram ou YouTube, ni en écouter le son : yt-dlp et Whisper n'existent que sur ordinateur. Faites une capture d'écran de la légende, ou choisissez « Laisser mon ordinateur essayer » : il complétera la recette dès que Clairemomix y sera ouvert.
 
 ### iPhone / iPad : application
 Apple n'autorise l'installation d'une application hors App Store que si elle est **signée**. Deux possibilités :
@@ -49,7 +53,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 
 | Domaine | Fonctionnalités |
 |---|---|
-| **Import intelligent** | Lien Instagram, TikTok, YouTube, Pinterest, Facebook ou site web. Détection de la plateforme, lecture des données publiques (données structurées schema.org, légende, description, sous-titres YouTube), puis analyse locale du texte. Statut *Extraction réussie / partielle / Informations à compléter*, éléments douteux signalés, **aperçu modifiable avant enregistrement**. Le lien d'origine est **toujours** conservé. Mode « Coller le texte » pour les légendes inaccessibles. |
+| **Import intelligent** | Lien Instagram, TikTok, YouTube, Pinterest, Facebook ou site web. Détection de la plateforme, lecture des données publiques (données structurées schema.org, légende, description, sous-titres YouTube), puis analyse locale du texte. Statut *Extraction réussie / partielle / Informations à compléter*, éléments douteux signalés, **aperçu modifiable avant enregistrement**. Le lien d'origine est **toujours** conservé. Mode « Texte » pour les légendes inaccessibles et, avec Claude, mode « Images » pour les captures d'écran. Si la publication ne donne pas la recette, Claude en cherche une similaire sur d'autres sites ; elle n'est reprise que si elle est confirmée par une seconde source ou vient du même auteur, sinon elle est seulement proposée. |
 | **Fiche recette** | Photo, catégorie, portions, temps, difficulté, note, ingrédients (quantité + unité), étapes, notes, source, historique. Changement du nombre de personnes avec conversion des quantités et fractions (« 1 ½ c. à soupe »). |
 | **Mode cuisine** | Une étape à la fois, texte agrandissable, précédent/suivant (flèches du clavier), ingrédients à portée, étapes à cocher, écran maintenu allumé. |
 | **Thermomix TM7** | *Plus d'actions → Adapter pour Thermomix TM7* : propose une copie avec durée, température, vitesse et sens inverse par étape. Vous relisez et corrigez avant d'enregistrer ; l'original reste intact. |
@@ -66,8 +70,8 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 | **Synchronisation** | Directe entre vos appareils sur le même réseau, chiffrée, automatique (voir plus bas). |
 
 ### Ce qui n'est pas possible (et pourquoi)
-- **Instagram et Facebook** bloquent souvent la lecture des publications sans compte connecté. Avec yt-dlp (sur ordinateur) l'audio reste souvent récupérable ; sinon Clairemomix le dit, garde le lien, et propose de coller la légende.
-- **Transcription sur iPhone** : fonctionne pour YouTube et TikTok ; Instagram et Facebook demandent yt-dlp, qui n'existe que sur ordinateur.
+- **Instagram et Facebook** bloquent souvent la lecture des publications sans compte connecté. Avec yt-dlp (sur ordinateur) la légende et l'audio restent souvent récupérables ; sinon Clairemomix le dit, garde le lien, et propose d'autres moyens (captures d'écran, texte, nom du plat).
+- **Transcription sur iPhone** : impossible dans la page web. Avec l'application installée, elle fonctionne pour YouTube et TikTok ; Instagram et Facebook demandent yt-dlp, qui n'existe que sur ordinateur.
 - **Menu Partager sur iPhone** : il nécessite une extension iOS native à créer dans Xcode. En attendant : copiez le lien puis ouvrez Clairemomix (il propose automatiquement le lien copié), ou utilisez un raccourci iOS qui ouvre `mijote://importer?url=<lien>`. Sur Android, Clairemomix apparaît directement dans le menu Partager.
 - **Adaptation Thermomix** : non officielle, sans lien avec Vorwerk et non certifiée. Les valeurs « suggestion » combinent des repères Vorwerk par aliment (2021 et 2023, avant le TM7) et les limites du TM7 (manuel de 2025) : à vérifier avant de cuisiner. Ce que l'application ne sait pas régler reste vide ou signalé « hors Thermomix » / « non convertie ». Rien n'est envoyé à Cookidoo ni à l'appareil.
 
@@ -85,16 +89,18 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 - **Photo similaire** (bouton de la fiche en modification) : le nom du plat est envoyé à Wikimedia Commons et Openverse quand vous lancez la recherche. L'auteur et la licence de la photo choisie sont ajoutés aux notes.
 - **Assistant Claude, désactivé par défaut** (*Paramètres → Import et IA*), avec votre propre clé API Anthropic. Une fois activé, ces textes **quittent l'appareil** vers Anthropic :
   - import Instagram ou TikTok, à chaque fois : légende et transcription, 12 000 caractères maximum ;
-  - comparaison avec d'autres recettes, à chaque import relu par Claude (réglable) : la recette importée et vos noms de catégories. Claude cherche alors le plat sur le Web (deux recherches au plus, environ 1 à 3 centimes). Les portions, temps, quantités et précisions ajoutés sont marqués « estimé » et les sites cités dans les notes ;
-  - autre lien, import incomplet, sur demande : texte trouvé sur la page ;
+  - comparaison avec d'autres recettes, à chaque import relu par Claude (réglable) : la recette importée et vos noms de catégories. Claude cherche alors le plat sur le Web (deux recherches au plus, environ 1 à 4 centimes). Les portions, temps, quantités et précisions ajoutés sont marqués « estimé » et les sites cités dans les notes ;
+  - publication sans recette, ou nom de plat que vous tapez : la légende ou ce nom, pour chercher une recette similaire et ouvrir les pages trouvées ;
+  - captures d'écran : les images que vous choisissez, six au plus ;
+  - autre lien : sur ordinateur, si l'import est incomplet et sur demande, le texte trouvé sur la page ; dans la page web, l'adresse du site, que Claude ouvre ;
   - question sur une recette : la question et cette recette ; sur la bibliothèque : trois recettes au plus, choisies sur l'appareil ;
   - étape Thermomix, sur demande : l'étape et la liste d'ingrédients.
 
-  Jamais envoyés : photos, son des vidéos, notes, commentaires, planning, courses. Une réponse sans extrait retrouvé dans la recette est remplacée par « information non disponible ».
+  Jamais envoyés : photos de vos recettes, son des vidéos, notes, commentaires, planning, courses. Une réponse sans extrait retrouvé dans la recette est remplacée par « information non disponible ».
 - **Budget Claude** : 5 € par mois au maximum, réglable, compté par appareil. Un appel dont le coût maximal dépasse le reste n'est pas envoyé. C'est une estimation hors taxes, 1 $ comptant pour 1 € : elle ne garantit pas votre facture. Fixez aussi une limite de dépenses dans la [Console Anthropic](https://platform.claude.com/).
 - **Transcription audio** : le modèle Whisper est téléchargé depuis Hugging Face (vérifié par SHA-256) ; l'audio est récupéré depuis la plateforme de la vidéo, transcrit localement puis supprimé. Rien n'est envoyé à un service de transcription.
 - **Mises à jour** : simple lecture publique des versions sur GitHub (`api.github.com`), sans aucune donnée personnelle. Désactivable dans *Paramètres → À propos*.
-- La **clé API** éventuelle est stockée dans le coffre sécurisé du système (Gestionnaire d'identification Windows, Trousseau Apple). Elle n'est jamais dans le code source, la base, les sauvegardes ni la synchronisation.
+- La **clé API** éventuelle est stockée dans le coffre sécurisé du système (Gestionnaire d'identification Windows, Trousseau Apple). Elle n'est jamais dans le code source, la base, les sauvegardes ni la synchronisation. La page web n'a pas de coffre : la clé y est gardée dans le navigateur du téléphone, moins bien protégée. Utilisez une clé à part, avec une limite de dépenses.
 
 ---
 
