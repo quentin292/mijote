@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +32,7 @@ class _MijoteAppState extends ConsumerState<MijoteApp> with WidgetsBindingObserv
 
   /// Liens reçus : menu Partager (Android/iOS) ou lien « mijote://importer?url=… ».
   void _listenIncoming() {
+    if (kIsWeb) return;
     try {
       _shareSub = ReceiveSharingIntent.instance.getMediaStream().listen(_onShared, onError: (_) {});
       ReceiveSharingIntent.instance.getInitialMedia().then((files) {
@@ -69,6 +71,7 @@ class _MijoteAppState extends ConsumerState<MijoteApp> with WidgetsBindingObserv
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final sync = ref.read(servicesProvider).sync;
+    if (state == AppLifecycleState.resumed) unawaited(ref.read(servicesProvider).drive.syncNow());
     // Sur iPhone, le serveur ne tourne qu'au premier plan : on le relance au retour.
     if (state == AppLifecycleState.resumed && sync.enabled) {
       sync.start();

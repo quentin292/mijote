@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../../app/update_service.dart';
 import '../../app/version.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
+import '../../core/utils/host.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/recipe_image.dart';
 import '../../data/backup_service.dart';
@@ -37,8 +39,11 @@ enum SettingsSection {
   final String label;
   final IconData icon;
 
+  /// Rubriques utiles ici : dans un navigateur, c'est l'ordinateur qui importe.
+  static final available = [for (final s in values) if (!kIsWeb || s != importing) s];
+
   static SettingsSection? fromKey(String? k) =>
-      SettingsSection.values.where((s) => s.key == k || s.name == k).firstOrNull;
+      available.where((s) => s.key == k || s.name == k).firstOrNull;
 }
 
 class SettingsScreen extends ConsumerWidget {
@@ -62,7 +67,7 @@ class SettingsScreen extends ConsumerWidget {
               child: ListView(padding: EdgeInsets.fromLTRB(pad, 22, 12, 22), children: [
                 Text('Paramètres', style: t.headlineLarge),
                 const SizedBox(height: 18),
-                for (final s in SettingsSection.values)
+                for (final s in SettingsSection.available)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 2),
                     child: ListTile(
@@ -110,7 +115,7 @@ class SettingsScreen extends ConsumerWidget {
             SettingsCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
               children: [
-                for (final s in SettingsSection.values)
+                for (final s in SettingsSection.available)
                   ListTile(
                     leading: Icon(s.icon),
                     title: Text(s.label),
@@ -274,18 +279,17 @@ class _DataSectionState extends ConsumerState<_DataSection> {
   Widget build(BuildContext context) {
     final s = ref.watch(servicesProvider);
     final recipes = ref.watch(recipesProvider).value ?? const <Recipe>[];
-    final desktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
     final t = Theme.of(context).textTheme;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SettingsCard(
         title: 'Vos données',
-        subtitle: 'Tout est enregistré sur cet appareil. Aucune donnée n\'est envoyée à un serveur.',
+        subtitle: 'Tout est enregistré sur cet appareil. Une copie va dans votre Google Drive seulement si vous le reliez.',
         children: [
           InfoLine('Recettes', '${recipes.length}'),
           FutureBuilder<int>(future: _photos, builder: (c, snap) => InfoLine('Photos', snap.hasData ? '${snap.data}' : '…')),
-          InfoLine('Emplacement', s.dataDir.path),
-          if (desktop) ...[
+          InfoLine('Emplacement', kIsWeb ? 'Dans ce navigateur' : s.dataDir.path),
+          if (onDesktop) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
@@ -325,7 +329,7 @@ class _DataSectionState extends ConsumerState<_DataSection> {
               'est toujours créée juste avant.'),
         ],
       ),
-      SettingsCard(
+      if (!kIsWeb) SettingsCard(
         title: 'Sauvegardes automatiques',
         subtitle: 'Une sauvegarde est créée chaque jour à l\'ouverture de Clairemomix. Les 10 plus récentes sont conservées.',
         trailing: TextButton.icon(
@@ -351,7 +355,7 @@ class _DataSectionState extends ConsumerState<_DataSection> {
                     subtitle: Text('${_size(b.sizeBytes)} · ${_label(b)}', style: t.bodySmall),
                     trailing: TextButton(onPressed: _busy ? null : () => _restoreLocal(b), child: const Text('Restaurer')),
                   ),
-                if (desktop)
+                if (onDesktop)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
@@ -465,15 +469,15 @@ class _AboutSection extends ConsumerWidget {
           ),
         ]),
       ]),
-      const _UpdatesCard(),
+      if (!kIsWeb) const _UpdatesCard(),
       SettingsCard(
         title: 'Confidentialité',
         children: const [
-          HelpText('Vos recettes sont stockées uniquement sur vos appareils.', icon: Icons.lock_outline_rounded),
+          HelpText('Vos recettes sont stockées sur vos appareils, et dans votre Google Drive si vous le reliez.', icon: Icons.lock_outline_rounded),
           HelpText('Pas de compte, pas de publicité, pas de revente de données, aucun envoi silencieux.', icon: Icons.block_rounded),
           HelpText('Lors d\'un import, Clairemomix télécharge la page publique du lien que vous avez fourni, comme le ferait un navigateur.',
               icon: Icons.public_rounded),
-          HelpText('La synchronisation se fait directement entre vos appareils, chiffrée (AES-256-GCM).', icon: Icons.sync_lock_rounded),
+          HelpText('La synchronisation locale se fait directement entre vos appareils, chiffrée (AES-256-GCM).', icon: Icons.sync_lock_rounded),
           HelpText('L\'IA est désactivée par défaut. Si vous l\'activez, Paramètres → Import et IA détaille ce qui est transmis.',
               icon: Icons.auto_awesome_outlined),
         ],

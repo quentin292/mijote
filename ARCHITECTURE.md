@@ -81,6 +81,21 @@ Principe : **aucune invention**. Ce qui n'est pas trouvé reste vide ; ce qui es
 - Conflits : dernier écrivain gagnant (HLC) ; en cas de modifications concurrentes d'une recette, l'autre version est conservée dans `sync_conflicts` pour décision.
 - Déclenchement : au démarrage, à la découverte d'un pair, 4 s après une modification, toutes les 2 min, au retour au premier plan.
 
+### Par Google Drive
+
+`lib/data/drive/`, sans serveur : l'application appelle l'API Drive, dans le dossier `appDataFolder`.
+- Chaque appareil n'écrit que son fichier `appareil-<id>.json` (toutes ses entités) et lit ceux des autres : pas d'écriture concurrente. Photos : `photo-<empreinte>`, envoyées avant les données qui les citent.
+- `seen` note, pour chaque autre appareil, le plus grand HLC lu. C'est ce qui distingue un vrai conflit d'une version pas encore relue. La fusion est celle de la synchronisation locale.
+- Connexion sur ordinateur : OAuth avec PKCE et retour sur 127.0.0.1. Le compte est dans le coffre du système, et passe à l'iPhone par le fragment `#lien=` du QR code, que le navigateur n'envoie pas au site.
+
+## Page web
+
+Même application, compilée par `flutter build web`.
+- Ce qui ne se compile pas dans un navigateur est remplacé par import conditionnel : `data/db/open_web.dart` (SQLite en WebAssembly) et `import/media/whisper_stub.dart`. Les photos vont dans une table de la base (`web_image_store.dart`).
+- `web/sqlite3.wasm` et `web/drift_worker.js` viennent des versions publiées de `sqlite3.dart` et `drift` ; les remplacer quand ces paquets changent de version dans `pubspec.lock`.
+- `web/index.html` affiche d'abord l'aide « écran d'accueil » : sur iPhone, l'icône et Safari n'ont pas les mêmes données, le lien doit donc arriver par l'icône. `web/sw.js` garde la page pour l'ouvrir sans connexion.
+- Import d'un lien : la page crée une fiche provisoire, complétée par l'ordinateur (`import/pending_import.dart`).
+
 ## Tests
 
-`flutter test` couvre : analyse des quantités, ingrédients et légendes ; agrégation des courses ; rayons ; doublons ; recherche par ingrédients et en langage naturel ; HLC ; aller-retour de la base ; appairage et synchronisation bidirectionnelle entre deux appareils simulés (photos, suppressions, conflits, mauvais code) ; sauvegarde puis restauration sur un nouvel appareil.
+`flutter test` couvre : analyse des quantités, ingrédients et légendes ; agrégation des courses ; rayons ; doublons ; recherche par ingrédients et en langage naturel ; HLC ; aller-retour de la base ; appairage et synchronisation bidirectionnelle entre deux appareils simulés (photos, suppressions, conflits, mauvais code) ; sauvegarde puis restauration sur un nouvel appareil ; synchronisation par un faux Google Drive (conflits, photos, imports demandés depuis l'iPhone).

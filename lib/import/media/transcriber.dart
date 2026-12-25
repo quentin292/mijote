@@ -8,11 +8,12 @@ library;
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
-import 'package:whisper_ggml/whisper_ggml.dart';
 
 import '../../domain/models.dart';
 import 'audio_fetcher.dart';
+import 'whisper_stub.dart' if (dart.library.ffi) 'package:whisper_ggml/whisper_ggml.dart';
 
 enum TranscriptionModel {
   base(WhisperModel.base, 'Rapide', 'Bonne qualité, transcription rapide'),
@@ -53,7 +54,8 @@ class Transcriber {
   final _whisper = WhisperController();
 
   static bool get supported =>
-      Platform.isWindows || Platform.isMacOS || Platform.isIOS || Platform.isAndroid || Platform.isLinux;
+      !kIsWeb &&
+      (Platform.isWindows || Platform.isMacOS || Platform.isIOS || Platform.isAndroid || Platform.isLinux);
 
   Future<File> modelFile(TranscriptionModel m) async => File(await _whisper.getPath(m.whisper));
 

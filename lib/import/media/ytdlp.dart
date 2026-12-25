@@ -11,6 +11,8 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../../core/utils/host.dart';
+
 class YtDlpException implements Exception {
   YtDlpException(this.message);
   final String message;
@@ -27,7 +29,7 @@ class YtDlpManager {
   static const _repo = 'yt-dlp/yt-dlp';
 
   /// yt-dlp ne fonctionne que sur ordinateur (iOS interdit les exécutables).
-  static bool get supported => Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+  static bool get supported => onDesktop;
 
   String get _assetName {
     if (Platform.isWindows) return 'yt-dlp.exe';

@@ -1,6 +1,6 @@
 # Clairemomix
 
-Votre carnet de recettes personnel : importez une recette vue sur Instagram, TikTok, YouTube, Pinterest, Facebook ou un site de cuisine, organisez-la, cuisinez-la pas à pas, planifiez vos repas et faites vos courses. Tout reste **sur vos appareils** : pas de compte, pas de cloud, pas de publicité.
+Votre carnet de recettes personnel : importez une recette vue sur Instagram, TikTok, YouTube, Pinterest, Facebook ou un site de cuisine, organisez-la, cuisinez-la pas à pas, planifiez vos repas et faites vos courses. Tout reste **sur vos appareils** : pas de compte, pas de cloud, pas de publicité. Si vous le souhaitez, vos appareils peuvent aussi être reliés par **votre Google Drive**.
 
 Applications : **Windows**, **macOS**, **iPhone/iPad** (et Android en bonus). Interface entièrement en français.
 
@@ -27,7 +27,15 @@ Une version **portable** (`…-Windows-portable.zip`) est aussi fournie : décom
 1. Téléchargez `Clairemomix-macOS.zip`, décompressez-le et glissez **Clairemomix** dans *Applications*.
 2. L'application n'est pas notariée par Apple : au premier lancement, faites **clic droit → Ouvrir**, puis **Ouvrir**. (Sur macOS 15 et plus : *Réglages système → Confidentialité et sécurité → Ouvrir quand même*.)
 
-### iPhone / iPad
+### iPhone / iPad : page web (le plus simple)
+Rien à installer, ni Mac, ni Sideloadly. Il faut que l'ordinateur soit relié à Google Drive (voir *Google Drive* plus bas).
+1. Sur l'ordinateur : *Paramètres → Synchronisation → Relier un iPhone*.
+2. Scannez le code avec l'iPhone, ouvrez le lien dans **Safari**, puis **Partager → Sur l'écran d'accueil**.
+3. Ouvrez Clairemomix avec sa nouvelle icône : vos recettes arrivent.
+
+La page s'ouvre aussi sans connexion après une première visite. Elle ne peut pas lire TikTok ou Instagram : un lien collé sur l'iPhone est envoyé à l'ordinateur, qui complète la recette dès que Clairemomix y est ouvert.
+
+### iPhone / iPad : application
 Apple n'autorise l'installation d'une application hors App Store que si elle est **signée**. Deux possibilités :
 - **Avec un Mac et Xcode (gratuit)** : ouvrez `ios/Runner.xcworkspace`, choisissez votre identifiant Apple dans *Signing & Capabilities*, branchez l'iPhone et lancez. Avec un compte gratuit, l'application doit être réinstallée tous les 7 jours ; avec le programme développeur Apple (99 €/an), elle est valable 1 an et peut passer par TestFlight.
 - **Sans Mac** : le fichier `Clairemomix-iOS-non-signe.ipa` produit par GitHub Actions peut être installé avec un outil de signature comme Sideloadly ou AltStore (compte Apple gratuit, renouvellement tous les 7 jours).
@@ -67,7 +75,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 
 ## Confidentialité
 
-- Stockage **local** (base SQLite dans le dossier de l'application). Pas de compte, pas de publicité, pas de revente, pas d'envoi silencieux.
+- Stockage **local** (base SQLite dans le dossier de l'application), copié dans votre Google Drive seulement si vous le reliez. Pas de compte, pas de publicité, pas de revente, pas d'envoi silencieux.
 - Lors d'un import, Clairemomix télécharge uniquement la **page publique** du lien fourni, comme un navigateur.
 - **IA désactivée par défaut** : l'analyse est locale, sans clé API. Option possible dans *Paramètres → Import et IA* :
   - **Ollama** (modèle local sur votre ordinateur ou votre réseau) : rien ne sort de chez vous ;
@@ -90,7 +98,25 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 
 ---
 
-## Synchronisation entre appareils
+## Google Drive
+
+Facultatif : relie l'ordinateur et l'iPhone où qu'ils soient, sans serveur et sans Google Apps Script. À préparer une seule fois, gratuitement :
+
+1. Dans [Google Cloud](https://console.cloud.google.com/), créez un projet et activez **Google Drive API**.
+2. Dans **Google Auth Platform**, remplissez l'écran de connexion (audience **Externe**), puis **publiez l'application**. En mode test, Google coupe la connexion au bout de 7 jours.
+3. Dans **Clients**, créez un client de type **Application de bureau**.
+4. Dans Clairemomix sur l'ordinateur, *Paramètres → Synchronisation → Google Drive* : collez l'ID client et le code secret, puis connectez-vous.
+
+Ce qu'il faut savoir :
+- Clairemomix n'a accès qu'à son dossier caché dans Drive (autorisation `drive.appdata`), jamais au reste.
+- Recettes, photos, planning, courses et historique y sont copiés, **sans chiffrement supplémentaire** : ils sont protégés par votre compte Google. La clé Claude et les réglages n'y vont pas.
+- Le code affiché pour relier l'iPhone donne accès à ce dossier : ne le partagez pas. Pour retirer tous les accès, supprimez Clairemomix dans [les connexions de votre compte Google](https://myaccount.google.com/connections).
+
+La page web est publiée par GitHub Actions sur GitHub Pages à chaque ajout sur `main` (*Settings → Pages → Source : GitHub Actions*). Elle est publique, mais ne contient aucune recette.
+
+---
+
+## Synchronisation locale entre appareils
 
 Pas de serveur : chaque appareil Clairemomix est à la fois client et serveur sur le **réseau local** (port TCP 47862, découverte Bonjour/mDNS `_mijote._tcp`).
 
@@ -104,7 +130,7 @@ Fonctionnement :
 - **Aucune perte** : si une recette a été modifiée sur deux appareils avant leur synchronisation, la version écartée est conservée dans *Paramètres → Synchronisation → Modifications simultanées* (« Utiliser cette version », « Garder les deux », « Ignorer »).
 - Les photos sont transférées et vérifiées par empreinte SHA-256.
 
-Limites : sur iPhone/iPad, la synchronisation n'a lieu que lorsque l'application est ouverte (iOS n'autorise pas de serveur en arrière-plan). Hors du réseau local, utilisez l'export/restauration de sauvegarde (fusion sans perte).
+Limites : sur iPhone/iPad, la synchronisation n'a lieu que lorsque l'application est ouverte (iOS n'autorise pas de serveur en arrière-plan). Hors du réseau local, reliez Google Drive ou utilisez l'export/restauration de sauvegarde (fusion sans perte).
 
 ---
 
@@ -116,7 +142,7 @@ Prérequis : Flutter 3.50 (stable).
 flutter pub get
 dart run build_runner build   # régénère la base Drift si le schéma change
 flutter test                  # tests unitaires et de synchronisation
-flutter run -d windows        # ou macos, ios, linux
+flutter run -d windows        # ou macos, ios, linux, chrome
 ```
 
 Architecture détaillée : [ARCHITECTURE.md](ARCHITECTURE.md).

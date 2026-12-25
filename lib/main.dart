@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -39,6 +40,9 @@ class _BootstrapState extends State<_Bootstrap> {
     try {
       final s = await AppServices.create();
       setState(() => _services = s);
+      unawaited(s.startDrive().catchError((Object e) => debugPrint('Google Drive : $e')));
+      // Le reste concerne les fichiers et les versions installées.
+      if (kIsWeb) return;
       unawaited(s.backup.autoBackupIfDue().catchError((Object e) => debugPrint('Sauvegarde auto : $e')));
       if (s.sync.enabled) unawaited(s.sync.start());
       unawaited(s.updates.startup().catchError((Object e) {

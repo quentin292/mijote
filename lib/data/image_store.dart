@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show protected;
 import 'package:path/path.dart' as p;
 
 /// Stockage local des photos. Chaque fichier est nommé par l'empreinte de
@@ -31,14 +32,8 @@ class ImageStore {
 
   Future<String?> save(Uint8List bytes) async {
     if (!looksLikeImage(bytes)) return null;
-    await dir.create(recursive: true);
     final name = '${sha256.convert(bytes).toString().substring(0, 40)}.${extensionFor(bytes)}';
-    final f = File(p.join(dir.path, name));
-    if (!await f.exists()) {
-      final tmp = File('${f.path}.tmp');
-      await tmp.writeAsBytes(bytes, flush: true);
-      await tmp.rename(f.path);
-    }
+    if (!await exists(name)) await put(name, bytes);
     return name;
   }
 
@@ -58,9 +53,14 @@ class ImageStore {
     if (!isValidName(name) || !looksLikeImage(bytes)) return;
     final expected = sha256.convert(bytes).toString().substring(0, 40);
     if (!name.startsWith(expected)) return; // intégrité
+    if (!await exists(name)) await put(name, bytes);
+  }
+
+  /// Écrit sans contrôle ; passer par [save] ou [write].
+  @protected
+  Future<void> put(String name, Uint8List bytes) async {
     await dir.create(recursive: true);
     final f = file(name);
-    if (await f.exists()) return;
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsBytes(bytes, flush: true);
     await tmp.rename(f.path);

@@ -1,9 +1,15 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/utils/host.dart';
+import '../data/drive/drive_client.dart';
+import '../data/drive/drive_sync.dart';
+import '../data/drive/web_link.dart';
+import '../data/web_image_store.dart';
 import '../import/media/audio_fetcher.dart';
 import '../import/media/transcriber.dart';
 import '../import/media/ytdlp.dart';
@@ -18,6 +24,7 @@ import '../domain/models.dart';
 import '../import/ai/ai_provider.dart';
 import '../import/ai/claude.dart';
 import '../import/import_service.dart';
+import '../import/pending_import.dart';
 import 'defaults.dart';
 
 /// Services de l'application, créés une seule fois au démarrage.
@@ -32,18 +39,29 @@ class AppServices {
   final SyncController sync;
   final YtDlpManager ytdlp;
   final UpdateController updates;
+
+  /// Liaison par Google Drive ; inactive tant qu'aucun compte n'est relié.
+  late final drive = DriveController(
+    DriveSyncEngine(repo, images),
+    repo,
+    deviceName: () => sync.engine.deviceName,
+    load: _loadDriveAccount,
+    store: _storeDriveAccount,
+    // Les liens envoyés depuis l'iPhone sont lus par l'ordinateur.
+    afterSync: onDesktop ? () => completePendingImports(repo, images, importer) : null,
+  );
   static const _secure = FlutterSecureStorage();
 
   /// Le coffre sécurisé du système est-il utilisable ? Sous Linux, libsecret
   /// exige une session D-Bus (sinon le greffon interrompt l'application).
   static bool get secureStorageAvailable =>
-      !Platform.isLinux || (Platform.environment['DBUS_SESSION_BUS_ADDRESS'] ?? '').isNotEmpty;
+      !onLinux || (Platform.environment['DBUS_SESSION_BUS_ADDRESS'] ?? '').isNotEmpty;
 
   static Future<AppServices> create() async {
-    final support = await getApplicationSupportDirectory();
-    final dataDir = Directory(p.join(support.path, 'Clairemomix'));
-    await dataDir.create(recursive: true);
-    final db = AppDatabase.open(File(p.join(dataDir.path, 'mijote.sqlite')));
+    // Un navigateur n'a pas de dossier : la base y porte seulement un nom.
+    final dataDir = Directory(kIsWeb ? 'navigateur' : p.join((await getApplicationSupportDirectory()).path, 'Clairemomix'));
+    if (!kIsWeb) await dataDir.create(recursive: true);
+    final db = AppDatabase.open(p.join(dataDir.path, 'mijote.sqlite'));
 
     // Identifiant unique et durable de cet appareil.
     var deviceId = (await (db.select(db.settings)..where((s) => s.key.equals('device.id'))).getSingleOrNull())?.value;
@@ -55,17 +73,18 @@ class AppServices {
     await repo.init();
     await seedDefaultsIfNeeded(repo);
 
-    final images = ImageStore(Directory(p.join(dataDir.path, 'images')));
+    final images = kIsWeb ? WebImageStore(db) : ImageStore(Directory(p.join(dataDir.path, 'images')));
     final backup = BackupService(repo, images, Directory(p.join(dataDir.path, 'sauvegardes')));
     final name = await repo.getSetting('device.name') ?? _defaultDeviceName();
     final engine = SyncEngine(repo: repo, images: images, deviceName: name);
-    final sync = SyncController(engine, repo)..enabled = (await repo.getSetting('sync.enabled')) != '0';
+    final sync = SyncController(engine, repo)..enabled = !kIsWeb && (await repo.getSetting('sync.enabled')) != '0';
     final ytdlp = YtDlpManager(Directory(p.join(dataDir.path, 'outils')));
     final updates = UpdateController(repo, Directory(p.join(dataDir.path, 'mises-a-jour')), ytdlp);
     return AppServices._(dataDir, db, repo, images, backup, sync, ytdlp, updates);
   }
 
   static String _defaultDeviceName() {
+    if (kIsWeb) return 'Page web';
     if (Platform.isIOS) return 'iPhone';
     if (Platform.isMacOS) return 'Mac';
     if (Platform.isWindows) {
@@ -82,6 +101,33 @@ class AppServices {
       await sync.stop();
       await sync.start();
     }
+  }
+
+  // ------------------------------------------------------- Google Drive
+
+  /// Relie l'appareil au lancement : lien reçu par le QR code, sinon compte
+  /// déjà enregistré.
+  Future<void> startDrive() async {
+    final link = takeWebLink();
+    final received = link == null ? null : DriveAccount.decode(link);
+    received == null ? await drive.start() : await drive.connect(received);
+  }
+
+  Future<DriveAccount?> _loadDriveAccount() async {
+    if (!secureStorageAvailable) return null;
+    try {
+      return DriveAccount.decode(await _secure.read(key: 'drive.account') ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _storeDriveAccount(DriveAccount? a) async {
+    if (!secureStorageAvailable) {
+      if (a == null) return;
+      throw StateError('le coffre sécurisé du système est indisponible.');
+    }
+    a == null ? await _secure.delete(key: 'drive.account') : await _secure.write(key: 'drive.account', value: a.encode());
   }
 
   // ------------------------------------------------------------------ IA
@@ -192,6 +238,7 @@ class AppServices {
 
   Future<void> dispose() async {
     sync.dispose();
+    drive.dispose();
     updates.dispose();
     await repo.dispose();
     await db.close();

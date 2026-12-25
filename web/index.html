@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Clairemomix, votre carnet de recettes personnel.">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Clairemomix">
+  <meta name="theme-color" content="#F7F3EC" media="(prefers-color-scheme: light)">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <title>Clairemomix</title>
+  <style>
+    body { margin: 0; background: #F7F3EC; color: #2B2F2C; font: 17px/1.5 -apple-system, system-ui, sans-serif; }
+    main { box-sizing: border-box; max-width: 30rem; margin: 0 auto; padding: max(2rem, env(safe-area-inset-top)) 1.5rem 3rem; }
+    main img { width: 72px; border-radius: 16px; }
+    h1 { font: 600 1.7rem/1.25 Georgia, serif; margin: 1.25rem 0 .5rem; }
+    ol { padding-left: 1.4rem; }
+    li { margin: .8rem 0; }
+    button { display: block; width: 100%; min-height: 3rem; margin-top: .8rem; border: 1px solid #4E7D5B; border-radius: 1.5rem;
+             background: none; color: #35603F; font: inherit; font-weight: 600; }
+    .note { color: #6B706A; font-size: .9rem; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1B1E1C; color: #ECEAE4; }
+      button { color: #A9CDB3; border-color: #A9CDB3; }
+      .note { color: #A9ADA7; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Affiché seulement quand la page est ouverte dans Safari depuis le QR code. -->
+  <main id="accueil" hidden>
+    <img src="icons/Icon-192.png" alt="">
+    <h1>Ajoutez Clairemomix à l'écran d'accueil</h1>
+    <ol>
+      <li>Touchez le bouton <strong>Partager</strong> de Safari.</li>
+      <li>Choisissez <strong>Sur l'écran d'accueil</strong>, puis <strong>Ajouter</strong>.</li>
+      <li>Ouvrez Clairemomix avec sa nouvelle icône : vos recettes arrivent.</li>
+    </ol>
+    <p class="note">Si l'application demande un code de liaison, revenez ici, copiez-le, puis collez-le dans
+      Paramètres → Synchronisation.</p>
+    <button id="copier" type="button">Copier le code de liaison</button>
+    <button id="continuer" type="button">Continuer dans Safari, sans icône</button>
+  </main>
+  <script>
+    (function () {
+      var prefix = '#lien=';
+      var used = 'clairemomix.lien.lu';
+
+      function start() {
+        document.getElementById('accueil').hidden = true;
+        var s = document.createElement('script');
+        s.src = 'flutter_bootstrap.js';
+        document.body.appendChild(s);
+      }
+
+      // Met le lien de côté pour l'application, et le retire de l'adresse.
+      function accept(link) {
+        // L'icône garde le lien dans son adresse : il ne sert qu'une fois.
+        if (localStorage.getItem(used) !== link) {
+          localStorage.setItem('clairemomix.lien', link);
+          localStorage.setItem(used, link);
+        }
+        history.replaceState(null, '', location.pathname);
+        start();
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+        // Garde aussi, dès la première visite, les fichiers déjà chargés.
+        window.addEventListener('flutter-first-frame', function () {
+          navigator.serviceWorker.ready.then(function (r) {
+            r.active.postMessage(performance.getEntriesByType('resource').map(function (e) { return e.name; }).concat(location.origin + location.pathname));
+          });
+        });
+      }
+
+      var link = location.hash;
+      if (link.indexOf(prefix) !== 0) return start();
+      var installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      if (installed) return accept(link);
+
+      document.getElementById('accueil').hidden = false;
+      document.getElementById('continuer').onclick = function () { accept(link); };
+      document.getElementById('copier').onclick = function () {
+        var b = this;
+        navigator.clipboard.writeText(link.slice(prefix.length)).then(
+          function () { b.textContent = 'Code copié'; },
+          function () { b.textContent = 'La copie a échoué : réessayez'; });
+      };
+    })();
+  </script>
+</body>
+</html>

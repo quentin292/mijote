@@ -23,6 +23,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../core/utils/host.dart';
 import '../data/repository.dart';
 import '../import/media/ytdlp.dart';
 import 'version.dart';
@@ -71,7 +72,7 @@ class UpdateController extends ChangeNotifier {
   /// doit être installée : l'interface affiche alors un compte à rebours.
   bool autoInstallPending = false;
 
-  bool get canSelfInstall => Platform.isWindows;
+  bool get canSelfInstall => onWindows;
   bool get updateAvailable => latest != null && compareVersions(latest!.version, appVersion) > 0;
 
   File _installerFor(String version) => File(p.join(dir.path, 'Clairemomix-$version-Installation.exe'));

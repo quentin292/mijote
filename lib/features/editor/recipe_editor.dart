@@ -13,6 +13,7 @@ import '../../domain/duplicates.dart';
 import '../../domain/ingredient_parser.dart';
 import '../../domain/models.dart';
 import '../../import/import_service.dart';
+import '../../import/pending_import.dart';
 import 'photo_dialog.dart';
 
 class _IngRow {
@@ -95,20 +96,9 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
       if (match != null) _tagNames.add(match.name);
     }
     _tagNames.addAll(widget.draft?.mainIngredients ?? const []);
-    final proposed = widget.draft?.categories ?? const [];
-    if (proposed.isNotEmpty && r.categoryIds.isEmpty) {
-      final cats = ref.read(categoriesProvider).value ?? const [];
-      r.categoryIds.addAll([for (final c in cats) if (proposed.contains(c.name)) c.id]);
-    }
-    if (widget.draft?.categoryHint != null && r.categoryIds.isEmpty) {
-      final cats = ref.read(categoriesProvider).value ?? const [];
-      final hint = widget.draft!.categoryHint!.toLowerCase();
-      for (final c in cats) {
-        final n = c.name.toLowerCase();
-        if (hint.contains(n) || n.contains(hint) || (hint.startsWith('plat') && n == 'plats') || (hint.contains('dessert') && n == 'desserts')) {
-          r.categoryIds.add(c.id);
-        }
-      }
+    final draft = widget.draft;
+    if (draft != null && r.categoryIds.isEmpty) {
+      r.categoryIds.addAll(categoriesFor(draft, ref.read(categoriesProvider).value ?? const []));
     }
     if (_ings.isEmpty) _ings.add(_IngRow());
     if (_steps.isEmpty) _steps.add(_StepRow());
