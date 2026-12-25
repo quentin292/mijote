@@ -12,6 +12,21 @@ import 'package:mijote/import/media/ytdlp.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+/// Les machines de GitHub partagent leur adresse : sans jeton, la limite de
+/// lectures anonymes y est souvent déjà atteinte (403).
+class _GitHubClient extends http.BaseClient {
+  final _inner = http.Client();
+  final _token = Platform.environment['GITHUB_TOKEN'];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (_token != null && request.url.host == 'api.github.com') {
+      request.headers['Authorization'] = 'Bearer $_token';
+    }
+    return _inner.send(request);
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 

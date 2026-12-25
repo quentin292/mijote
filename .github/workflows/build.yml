@@ -155,6 +155,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter test integration_test/mac_test.dart -d macos
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Transcription d'une recette dite par le Mac
         run: |
           say -v Thomas -o /tmp/recette.m4a --file-format=m4af --data-format=aac "Pour cette recette, il faut deux cents grammes de farine, trois œufs et cent grammes de sucre. Mélangez la farine et le sucre. Ajoutez les œufs. Faites cuire trente minutes au four."
