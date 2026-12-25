@@ -103,7 +103,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 Facultatif : relie l'ordinateur et l'iPhone où qu'ils soient, sans serveur et sans Google Apps Script. À préparer une seule fois, gratuitement :
 
 1. Dans [Google Cloud](https://console.cloud.google.com/), créez un projet et activez **Google Drive API**.
-2. Dans **Google Auth Platform**, remplissez l'écran de connexion (audience **Externe**), puis **publiez l'application**. En mode test, Google coupe la connexion au bout de 7 jours.
+2. Dans **Google Auth Platform**, remplissez l'écran de connexion (audience **Externe**). Dans **Branding**, indiquez la [page d'accueil](https://quentin292.github.io/mijote/), les [règles de confidentialité](https://quentin292.github.io/mijote/confidentialite.html), les [conditions d'utilisation](https://quentin292.github.io/mijote/conditions.html) et le domaine `quentin292.github.io`, puis **publiez l'application** dans **Audience**. En mode test, Google coupe la connexion au bout de 7 jours.
 3. Dans **Clients**, créez un client de type **Application de bureau**.
 4. Dans Clairemomix sur l'ordinateur, *Paramètres → Synchronisation → Google Drive* : collez l'ID client et le code secret, puis connectez-vous.
 
