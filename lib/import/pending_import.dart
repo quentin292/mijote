@@ -10,6 +10,7 @@ import '../data/image_store.dart';
 import '../data/repository.dart';
 import '../domain/models.dart';
 import 'import_service.dart';
+import 'photo_search.dart';
 import 'platform.dart';
 
 const pendingImportNotice = 'En attente de votre ordinateur : la recette sera complétée dès que Clairemomix y sera ouvert.';
@@ -57,7 +58,8 @@ bool _matches(String hint, String name) =>
 
 /// Fait les imports demandés depuis l'iPhone. Une fiche dont l'import échoue
 /// garde son lien et le message d'erreur, et n'est pas retentée.
-Future<void> completePendingImports(AppRepository repo, ImageStore images, Future<ImportService> Function() importer) async {
+Future<void> completePendingImports(AppRepository repo, ImageStore images, Future<ImportService> Function() importer,
+    {Future<PhotoSearch> Function()? photos}) async {
   for (final asked in (await repo.loadRecipes()).where(isPendingImport)) {
     final draft = await (await importer()).importUrl(asked.sourceUrl!);
     final current = await repo.getRecipe(asked.id);
@@ -82,6 +84,15 @@ Future<void> completePendingImports(AppRepository repo, ImageStore images, Futur
       ..extractionWarnings = [?draft.errorMessage, ...found.extractionWarnings];
     final photo = draft.imageBytes;
     if (photo != null) done.imageFile = await images.save(photo);
+    // Sans image d'origine, une vraie photo du plat ; sinon l'app le dessine.
+    if (done.imageFile == null && photos != null && found.title.isNotEmpty) {
+      final sure = await (await photos()).findSure(found.title);
+      if (sure != null) {
+        done
+          ..imageFile = await images.save(sure.bytes)
+          ..notes = [?done.notes, sure.credit].join('\n');
+      }
+    }
     await repo.saveRecipe(done);
   }
 }

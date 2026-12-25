@@ -250,7 +250,7 @@ class _MatchTile extends StatelessWidget {
           child: Ink(
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(Radii.lg), border: Border.all(color: scheme.outlineVariant)),
             child: Row(children: [
-              SizedBox(width: 128, height: 118, child: RecipeImage(recipe: r, iconSize: 28, cacheWidth: 300)),
+              SizedBox(width: 128, height: 118, child: RecipeImage(recipe: r, cacheWidth: 300)),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

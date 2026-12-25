@@ -416,7 +416,7 @@ class _TrashSectionState extends ConsumerState<_TrashSection> {
                   contentPadding: EdgeInsets.zero,
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(Radii.sm),
-                    child: SizedBox(width: 48, height: 48, child: RecipeImage(recipe: r, iconSize: 20, cacheWidth: 120)),
+                    child: SizedBox(width: 48, height: 48, child: RecipeImage(recipe: r, cacheWidth: 120)),
                   ),
                   title: Text(r.title),
                   subtitle: Text('Supprimée ${formatRelative(r.updatedAt)}', style: t.bodySmall),

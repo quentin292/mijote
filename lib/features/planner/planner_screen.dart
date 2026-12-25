@@ -349,7 +349,7 @@ class _EntryChip extends StatelessWidget {
             if (recipe != null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
-                child: SizedBox(width: 34, height: 34, child: RecipeImage(recipe: recipe!, iconSize: 14, cacheWidth: 100)),
+                child: SizedBox(width: 34, height: 34, child: RecipeImage(recipe: recipe!, cacheWidth: 100)),
               )
             else
               Icon(missing ? Icons.no_meals_rounded : Icons.sticky_note_2_outlined, size: 20, color: scheme.onSurfaceVariant),
@@ -473,7 +473,7 @@ class _MonthGrid extends StatelessWidget {
                               for (final r in withImg.take(3))
                                 Padding(
                                   padding: const EdgeInsets.only(right: 3),
-                                  child: ClipRRect(borderRadius: BorderRadius.circular(5), child: SizedBox(width: 26, height: 26, child: RecipeImage(recipe: r, iconSize: 10, cacheWidth: 80))),
+                                  child: ClipRRect(borderRadius: BorderRadius.circular(5), child: SizedBox(width: 26, height: 26, child: RecipeImage(recipe: r, cacheWidth: 80))),
                                 ),
                             ])
                           else if (list.isNotEmpty)

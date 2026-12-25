@@ -9,11 +9,14 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/icons.dart';
 import '../../core/widgets/recipe_image.dart';
+import '../../data/image_store.dart';
+import '../../data/photo_key.dart';
 import '../../domain/duplicates.dart';
 import '../../domain/ingredient_parser.dart';
 import '../../domain/models.dart';
 import '../../import/import_service.dart';
 import '../../import/pending_import.dart';
+import '../../import/photo_search.dart';
 import 'photo_dialog.dart';
 
 class _IngRow {
@@ -67,6 +70,10 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
   late final Set<String> _tagNames = {};
   Uint8List? _newImage;
   bool _removeImage = false;
+
+  /// Recherche d'une vraie photo pendant que l'utilisateur relit l'import.
+  Future<void>? _photoSearch;
+  bool _photoFound = false;
   bool _saving = false;
   bool _dirty = false;
 
@@ -102,7 +109,40 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
     }
     if (_ings.isEmpty) _ings.add(_IngRow());
     if (_steps.isEmpty) _steps.add(_StepRow());
+    final photo = _newImage;
+    if (photo != null && !ImageStore.looksLikeImage(photo)) _newImage = null;
+    if (draft != null && _newImage == null && r.imageFile == null && r.title.trim().isNotEmpty) {
+      _photoSearch = _findSurePhoto(r.title);
+    }
   }
+
+  /// Une vraie photo est préférée au dessin quand l'import n'en donne pas. Un
+  /// choix fait entre-temps par l'utilisateur, dessin compris, passe avant.
+  Future<void> _findSurePhoto(String title) async {
+    LinkedPhoto? found;
+    try {
+      found = await (await ref.read(photoSearchProvider)()).findSure(title);
+    } catch (_) {
+      // Sans réseau, le dessin reste.
+    }
+    if (!mounted) return;
+    if (found != null && _newImage == null && !_removeImage) {
+      _setImage(found.bytes, credit: found.credit);
+      _photoFound = true;
+    }
+    setState(() => _photoSearch = null);
+  }
+
+  /// Change l'image et sa mention dans les notes. Les licences libres demandent
+  /// de citer l'auteur ; l'ancienne mention part avec l'ancienne photo.
+  void _setImage(Uint8List? bytes, {String credit = ''}) => setState(() {
+    _newImage = bytes;
+    _removeImage = bytes == null;
+    _photoFound = false;
+    _dirty = true;
+    final kept = _notes.text.split('\n').where((l) => !l.startsWith(FoundPhoto.creditPrefix));
+    _notes.text = [...kept, if (credit.isNotEmpty) credit].join('\n').trim();
+  });
 
   void _markDirty() {
     if (!_dirty) setState(() => _dirty = true);
@@ -175,6 +215,9 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
     final services = ref.read(servicesProvider);
     final repo = services.repo;
     try {
+      // Laisse une chance à la photo en cours de recherche, sans bloquer.
+      await _photoSearch?.timeout(const Duration(seconds: 8), onTimeout: () {});
+      if (!mounted) return;
       var out = _build();
       // Photo
       if (_removeImage) out.imageFile = null;
@@ -241,7 +284,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
                 child: ListTile(
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(width: 56, height: 56, child: RecipeImage(recipe: d.recipe, iconSize: 20, cacheWidth: 160)),
+                    child: SizedBox(width: 56, height: 56, child: RecipeImage(recipe: d.recipe, cacheWidth: 160)),
                   ),
                   title: Text(d.recipe.title),
                   subtitle: Text(d.reasons.join(' · ')),
@@ -266,25 +309,13 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
     final f = await FilePicker.pickFile(type: FileType.image, dialogTitle: 'Choisir une photo');
     if (f == null) return;
     final bytes = await f.readAsBytes();
-    setState(() {
-      _newImage = bytes;
-      _removeImage = false;
-      _dirty = true;
-    });
+    if (mounted) _setImage(bytes);
   }
 
   Future<void> _findPhoto() async {
-    final found = await findPhotoDialog(context, query: _title.text.trim());
+    final found = await findPhotoDialog(context, recipe: _build());
     if (found == null || !mounted) return;
-    setState(() {
-      _newImage = found.bytes;
-      _removeImage = false;
-      _dirty = true;
-      // Les licences libres demandent de citer l'auteur. Une seule mention,
-      // même après plusieurs essais.
-      final kept = _notes.text.split('\n').where((l) => !l.startsWith('Photo d\'illustration : '));
-      _notes.text = [...kept, found.photo.credit].join('\n').trim();
-    });
+    _setImage(found.bytes, credit: found.credit);
   }
 
   Future<void> _bulkAdd({required bool ingredients}) async {
@@ -647,21 +678,14 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
   }
 
   Widget _photo() {
-    final scheme = Theme.of(context).colorScheme;
     Widget preview;
     if (_newImage != null) {
       preview = Image.memory(_newImage!, fit: BoxFit.cover, errorBuilder: (_, _, _) => RecipePlaceholder(recipe: r));
     } else if (!_removeImage && r.imageFile != null) {
       preview = RecipeImage(recipe: r);
     } else {
-      preview = Container(
-        color: scheme.surfaceContainer,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.add_photo_alternate_outlined, size: 40, color: scheme.onSurfaceVariant),
-          const SizedBox(height: 6),
-          Text('Aucune photo', style: Theme.of(context).textTheme.bodySmall),
-        ]),
-      );
+      // Ce que la recette montrera tant qu'elle n'a pas de photo.
+      preview = RecipePlaceholder(recipe: _build());
     }
     final hasImage = _newImage != null || (!_removeImage && r.imageFile != null);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -683,19 +707,29 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
           IconButton(
             tooltip: 'Retirer la photo',
             icon: const Icon(Icons.delete_outline_rounded),
-            onPressed: () => setState(() {
-              _newImage = null;
-              _removeImage = true;
-              _dirty = true;
-            }),
+            onPressed: () => _setImage(null),
           ),
         ],
       ]),
+      if (_photoSearch != null)
+        const Padding(
+          padding: EdgeInsets.only(top: 10),
+          child: Text('Recherche d\'une vraie photo du plat…', textAlign: TextAlign.center),
+        )
+      else if (_photoFound)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(
+            'Photo trouvée automatiquement. Changez-la si elle ne ressemble pas à votre plat.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
       const SizedBox(height: 4),
       TextButton.icon(
         onPressed: _findPhoto,
         icon: const Icon(Icons.image_search_rounded, size: 19),
-        label: const Text('Trouver une photo similaire'),
+        label: const Text('Photo ou dessin du plat'),
       ),
     ]);
   }
