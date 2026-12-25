@@ -7,9 +7,11 @@
 ///   téléchargé en arrière-plan puis installé en silence (compte à rebours
 ///   de quelques secondes, annulable) ; l'application se relance seule.
 ///   Une mise à jour reportée s'installe au lancement suivant.
-/// - macOS, iPhone, Android : l'application signale la nouvelle version et
-///   ouvre la page de téléchargement (ces systèmes interdisent à une app de
-///   se remplacer elle-même hors magasin).
+/// - macOS : de même, l'application se remplace elle-même (`mac_update.dart`).
+///   Si macOS l'empêche, la nouvelle version est seulement signalée.
+/// - iPhone, Android : l'application signale la nouvelle version et ouvre la
+///   page de téléchargement (ces systèmes interdisent à une app de se
+///   remplacer elle-même hors magasin).
 /// - yt-dlp (outil de récupération des vidéos) est tenu à jour chaque semaine.
 /// Aucune donnée personnelle n'est envoyée : ce sont de simples lectures
 /// publiques de GitHub.
@@ -26,16 +28,19 @@ import 'package:path/path.dart' as p;
 import '../core/utils/host.dart';
 import '../data/repository.dart';
 import '../import/media/ytdlp.dart';
+import 'mac_update.dart';
 import 'version.dart';
 
 const updateRepo = 'quentin292/mijote';
 
 class ReleaseInfo {
-  ReleaseInfo(this.version, this.pageUrl, this.notes, this.windowsInstaller);
+  ReleaseInfo(this.version, this.pageUrl, this.notes, this.installer);
   final String version;
   final String pageUrl;
   final String notes;
-  final Uri? windowsInstaller;
+
+  /// Fichier d'installation pour cet ordinateur.
+  final Uri? installer;
 }
 
 enum UpdatePhase { idle, checking, downloading, ready, upToDate, error }
@@ -72,10 +77,17 @@ class UpdateController extends ChangeNotifier {
   /// doit être installée : l'interface affiche alors un compte à rebours.
   bool autoInstallPending = false;
 
-  bool get canSelfInstall => onWindows;
+  bool get canSelfInstall => onWindows || (_macApp != null && !_macBlocked);
+
+  /// Application à remplacer sur Mac.
+  late final Directory? _macApp = onMacOS ? replaceableMacApp(Platform.resolvedExecutable) : null;
+
+  /// macOS a empêché le dernier remplacement : ne pas recommencer sans fin.
+  bool _macBlocked = false;
+
   bool get updateAvailable => latest != null && compareVersions(latest!.version, appVersion) > 0;
 
-  File _installerFor(String version) => File(p.join(dir.path, 'Clairemomix-$version-Installation.exe'));
+  File _installerFor(String version) => File(p.join(dir.path, 'Clairemomix-$version-${onMacOS ? 'macOS.zip' : 'Installation.exe'}'));
 
   /// Au démarrage : installe une mise à jour déjà téléchargée, puis planifie
   /// les vérifications. Renvoie vrai si l'application va être relancée.
@@ -83,11 +95,12 @@ class UpdateController extends ChangeNotifier {
     autoEnabled = (await repo.getSetting('update.auto')) != '0';
     final last = await repo.getSetting('update.lastCheck');
     lastCheck = last == null ? null : DateTime.tryParse(last);
+    final tried = await repo.getSetting('update.macTried') ?? '';
+    _macBlocked = tried.isNotEmpty && compareVersions(tried, appVersion) > 0;
     if (autoEnabled && canSelfInstall) {
       final pending = await repo.getSetting('update.pending');
       if (pending != null && compareVersions(pending, appVersion) > 0 && _installerFor(pending).existsSync()) {
-        await installNow(pending);
-        return true;
+        if (await installNow(pending)) return true;
       }
     }
     await _cleanupOld();
@@ -127,7 +140,8 @@ class UpdateController extends ChangeNotifier {
     if (autoEnabled) _timer = Timer(const Duration(hours: 6), _autoTick);
   }
 
-  /// Interroge GitHub. Si [download] et Windows, télécharge l'installateur.
+  /// Interroge GitHub. Si [download] et si l'application peut
+  /// s'installer seule, télécharge l'installateur.
   Future<void> check({bool download = false}) async {
     phase = UpdatePhase.checking;
     message = null;
@@ -146,16 +160,16 @@ class UpdateController extends ChangeNotifier {
       if (res.statusCode != 200) throw HttpException('GitHub a répondu ${res.statusCode}');
       final j = jsonDecode(res.body) as Map<String, dynamic>;
       final tag = (j['tag_name'] as String? ?? '').replaceFirst(RegExp(r'^v'), '');
-      Uri? exe;
+      Uri? installer;
       for (final a in (j['assets'] as List? ?? const [])) {
         final name = (a as Map)['name'] as String? ?? '';
-        if (name.endsWith('-Windows-Installation.exe')) exe = Uri.parse(a['browser_download_url'] as String);
+        if (name.endsWith(onMacOS ? '-macOS.zip' : '-Windows-Installation.exe')) installer = Uri.parse(a['browser_download_url'] as String);
       }
-      latest = ReleaseInfo(tag, j['html_url'] as String? ?? 'https://github.com/$updateRepo/releases', j['body'] as String? ?? '', exe);
+      latest = ReleaseInfo(tag, j['html_url'] as String? ?? 'https://github.com/$updateRepo/releases', j['body'] as String? ?? '', installer);
       if (!updateAvailable) {
         phase = UpdatePhase.upToDate;
         message = 'Clairemomix est à jour (version $appVersion).';
-      } else if (download && canSelfInstall && exe != null) {
+      } else if (download && canSelfInstall && installer != null) {
         await _download(latest!);
       } else {
         phase = UpdatePhase.idle;
@@ -180,7 +194,7 @@ class UpdateController extends ChangeNotifier {
     notifyListeners();
     await dir.create(recursive: true);
     final tmp = File('${target.path}.download');
-    final res = await _client.send(http.Request('GET', r.windowsInstaller!)..headers['User-Agent'] = 'Clairemomix');
+    final res = await _client.send(http.Request('GET', r.installer!)..headers['User-Agent'] = 'Clairemomix');
     if (res.statusCode != 200) throw HttpException('téléchargement refusé (${res.statusCode})');
     final total = res.contentLength ?? 0;
     var n = 0;
@@ -215,15 +229,32 @@ class UpdateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Lance l'installateur en silence et ferme l'application ; il la relance
-  /// une fois la mise à jour terminée.
-  Future<void> installNow([String? version]) async {
+  /// Lance l'installation et ferme l'application, relancée une fois la mise à
+  /// jour terminée. Renvoie faux si l'installation n'a pas pu commencer.
+  Future<bool> installNow([String? version]) async {
     final v = version ?? latest?.version;
-    if (v == null || !canSelfInstall) return;
-    final exe = _installerFor(v);
-    if (!exe.existsSync()) return;
+    if (v == null || !canSelfInstall) return false;
+    final file = _installerFor(v);
+    if (!file.existsSync()) return false;
     await repo.setSetting('update.pending', '');
-    await Process.start(exe.path, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS'],
+    if (_macApp case final current?) {
+      await repo.setSetting('update.macTried', v);
+      try {
+        final next = await unpackMacUpdate(file, Directory(p.join(dir.path, 'nouvelle')), v);
+        await replaceMacApp(current: current, next: next, waitFor: pid);
+      } catch (e) {
+        debugPrint('Mise à jour du Mac : $e');
+        await file.delete();
+        _macBlocked = true;
+        autoInstallPending = false;
+        phase = UpdatePhase.idle;
+        message = 'La version $v n\'a pas pu s\'installer seule : téléchargez-la.';
+        notifyListeners();
+        return false;
+      }
+      exit(0);
+    }
+    await Process.start(file.path, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS'],
         mode: ProcessStartMode.detached);
     exit(0);
   }
@@ -231,7 +262,7 @@ class UpdateController extends ChangeNotifier {
   Future<void> _cleanupOld() async {
     if (!dir.existsSync()) return;
     for (final f in dir.listSync().whereType<File>()) {
-      final m = RegExp(r'Clairemomix-(.+)-Installation\.exe').firstMatch(p.basename(f.path));
+      final m = RegExp(r'Clairemomix-(.+)-(?:Installation\.exe|macOS\.zip)').firstMatch(p.basename(f.path));
       if (m != null && compareVersions(m.group(1)!, appVersion) <= 0) {
         try {
           f.deleteSync();

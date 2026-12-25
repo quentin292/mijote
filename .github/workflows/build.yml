@@ -106,7 +106,9 @@ jobs:
   macos:
     name: macOS
     needs: tests
-    runs-on: macos-latest
+    # Machine Intel : les Mac Apple de GitHub manquent souvent, et le fichier
+    # produit fonctionne sur les deux puces.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -118,7 +120,18 @@ jobs:
       - name: Archive
         run: |
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/Clairemomix.app dist/Clairemomix-macOS.zip
+          APP=build/macos/Build/Products/Release/Clairemomix.app
+          codesign --verify --deep --strict "$APP"
+          # Puce Apple et puce Intel, pour l'application et ses composants.
+          for f in "$APP/Contents/MacOS/Clairemomix" "$APP"/Contents/Frameworks/*.framework; do
+            [ -d "$f" ] && f="$f/$(basename "$f" .framework)"
+            lipo "$f" -verify_arch arm64 x86_64 || { echo "$f : $(lipo -archs "$f")"; exit 1; }
+          done
+          ditto -c -k --sequesterRsrc --keepParent "$APP" dist/Clairemomix-macOS.zip
+      - name: La nouvelle version remplace l'ancienne et s'ouvre
+        run: flutter test test/mac_update_test.dart
+        env:
+          MIJOTE_TEST_ZIP: ${{ github.workspace }}/dist/Clairemomix-macOS.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Clairemomix-macOS
@@ -129,10 +142,30 @@ jobs:
         with:
           files: dist/*
 
+  macos-essais:
+    name: Essais sur Mac (Trousseau, yt-dlp, Whisper)
+    needs: tests
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter test integration_test/mac_test.dart -d macos
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Transcription d'une recette dite par le Mac
+        run: |
+          say -v Thomas -o /tmp/recette.m4a --file-format=m4af --data-format=aac "Pour cette recette, il faut deux cents grammes de farine, trois œufs et cent grammes de sucre. Mélangez la farine et le sucre. Ajoutez les œufs. Faites cuire trente minutes au four."
+          MIJOTE_TEST_AUDIO=/tmp/recette.m4a flutter test integration_test/transcription_test.dart -d macos
+
   ios:
     name: iOS (non signé)
     needs: tests
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
