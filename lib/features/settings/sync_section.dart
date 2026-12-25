@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,9 +13,10 @@ import '../../core/widgets/common.dart';
 import '../../data/db/database.dart';
 import '../../data/sync/sync_controller.dart';
 import '../../data/sync/sync_service.dart';
+import 'drive_section.dart';
 import 'settings_widgets.dart';
 
-/// Réglages de synchronisation entre appareils (réseau local, sans cloud).
+/// Réglages de synchronisation : Google Drive ou réseau local.
 class SyncSection extends ConsumerWidget {
   const SyncSection({super.key});
 
@@ -32,7 +34,8 @@ class SyncSection extends ConsumerWidget {
         final running = sync.engine.isRunning;
         final unpaired = sync.discovered.values.where((d) => !peers.any((p) => p.deviceId == d.deviceId)).toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SettingsCard(
+          const DriveSection(),
+          if (!kIsWeb) SettingsCard(
             title: 'Synchronisation locale',
             subtitle: 'Vos appareils échangent leurs recettes directement, sur le même réseau Wi-Fi. '
                 'Aucun serveur, aucun compte : les données sont chiffrées de bout en bout entre vos appareils.',
@@ -128,7 +131,7 @@ class SyncSection extends ConsumerWidget {
                 for (final c in conflicts) _ConflictTile(conflict: c),
             ],
           ),
-          SettingsCard(
+          if (!kIsWeb) SettingsCard(
             title: 'Bon à savoir',
             children: const [
               HelpText('Les appareils se synchronisent automatiquement quand ils sont sur le même réseau et que '
@@ -137,7 +140,7 @@ class SyncSection extends ConsumerWidget {
                   '(iOS n\'autorise pas un serveur local en arrière-plan).'),
               HelpText('Sous Windows, autorisez Clairemomix dans le pare-feu quand Windows le demande (réseau privé), '
                   'sinon les autres appareils ne pourront pas le joindre.'),
-              HelpText('En dehors du réseau local, utilisez une sauvegarde (Données → Exporter) que vous '
+              HelpText('En dehors du réseau local, reliez Google Drive ou utilisez une sauvegarde (Données → Exporter) que vous '
                   'restaurez sur l\'autre appareil : la fusion est sans perte.'),
             ],
           ),

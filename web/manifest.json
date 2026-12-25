@@ -1,0 +1,15 @@
+{
+    "name": "Clairemomix",
+    "short_name": "Clairemomix",
+    "lang": "fr",
+    "display": "standalone",
+    "background_color": "#F7F3EC",
+    "theme_color": "#F7F3EC",
+    "description": "Votre carnet de recettes personnel.",
+    "icons": [
+        { "src": "icons/Icon-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "icons/Icon-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "icons/Icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+        { "src": "icons/Icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import '../../core/widgets/icons.dart';
 import '../../domain/models.dart';
 import '../../import/ai/ai_provider.dart';
 import '../../import/import_service.dart';
+import '../../import/pending_import.dart';
 import '../../import/platform.dart';
 import '../editor/recipe_editor.dart';
 
@@ -71,6 +73,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       showMessage(context, 'Collez un lien commençant par https://');
       return;
     }
+    if (kIsWeb) return _sendToComputer(url);
     setState(() {
       _phase = _Phase.analyzing;
       _progress = 'Préparation…';
@@ -84,6 +87,19 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       _draft = draft;
       _phase = _Phase.review;
     });
+  }
+
+  /// Page web : l'ordinateur fera l'import (voir `pending_import.dart`).
+  Future<void> _sendToComputer(String url) async {
+    final s = ref.read(servicesProvider);
+    if (!s.drive.connected) {
+      showMessage(context, 'Reliez d\'abord cet appareil dans Paramètres → Synchronisation.');
+      return;
+    }
+    final r = await requestImport(s.repo, url);
+    if (!mounted) return;
+    showMessage(context, isPendingImport(r) ? 'Lien envoyé à votre ordinateur.' : 'Cette recette est déjà dans votre carnet.');
+    context.pushReplacement('/recette/${r.id}');
   }
 
   Future<void> _analyzeText() async {
@@ -263,11 +279,19 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
             FilledButton.icon(
               onPressed: extractUrl(_url.text) == null ? null : _analyze,
               icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text('Analyser la recette'),
+              label: const Text(kIsWeb ? 'Envoyer à mon ordinateur' : 'Analyser la recette'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
             ),
             const SizedBox(height: 26),
-            _HowItWorks(),
+            if (kIsWeb)
+              const InfoBanner(
+                icon: Icons.computer_rounded,
+                title: 'Votre ordinateur fait l\'import',
+                message: 'Une page web n\'a pas le droit de lire TikTok ou Instagram. La recette sera complétée quand '
+                    'Clairemomix sera ouvert sur l\'ordinateur relié. « Coller le texte » marche tout de suite.',
+              )
+            else
+              _HowItWorks(),
           ] else ...[
             Text('Copiez la légende d\'une publication (Instagram, TikTok…) ou le texte d\'une recette, puis collez-le ici.',
                 style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),

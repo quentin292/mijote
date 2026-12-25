@@ -6,10 +6,9 @@
 /// - `deleted` : pierre tombale (suppression propagée à la synchronisation).
 library;
 
-import 'dart:io';
-
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
+
+import 'open_native.dart' if (dart.library.js_interop) 'open_web.dart';
 
 part 'database.g.dart';
 
@@ -257,18 +256,9 @@ class SyncConflicts extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
-  static AppDatabase open(File file) => AppDatabase(NativeDatabase.createInBackground(
-        file,
-        setup: (db) {
-          db.execute('PRAGMA journal_mode = WAL;');
-          db.execute('PRAGMA foreign_keys = ON;');
-          db.execute('PRAGMA synchronous = NORMAL;');
-        },
-      ));
+  static AppDatabase open(String path) => AppDatabase(openDatabase(path));
 
-  static AppDatabase memory() => AppDatabase(NativeDatabase.memory(
-        setup: (db) => db.execute('PRAGMA foreign_keys = ON;'),
-      ));
+  static AppDatabase memory() => AppDatabase(openMemory());
 
   @override
   int get schemaVersion => 1;

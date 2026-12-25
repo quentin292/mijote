@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 
 import 'image_store.dart';
@@ -123,6 +124,7 @@ class BackupService {
   // ----------------------------------------------- Sauvegardes automatiques
 
   Future<List<BackupInfo>> listAutoBackups() async {
+    if (kIsWeb) return [];
     if (!await backupDir.exists()) return [];
     final files = backupDir.listSync().whereType<File>().where((f) => f.path.endsWith('.zip')).toList();
     final out = files.map((f) {
@@ -134,6 +136,7 @@ class BackupService {
   }
 
   Future<File?> createAutoBackup({String reason = 'auto', int keep = 10}) async {
+    if (kIsWeb) return null;
     final entities = await repo.changesSince('');
     if (entities.isEmpty) return null;
     await backupDir.create(recursive: true);
