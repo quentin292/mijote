@@ -50,7 +50,9 @@ class AppServices {
     // Les liens envoyés depuis l'iPhone sont lus par l'ordinateur.
     afterSync: onDesktop ? () => completePendingImports(repo, images, importer) : null,
   );
-  static const _secure = FlutterSecureStorage();
+  // Mac : Trousseau de session. L'autre est réservé aux applications signées
+  // avec un compte développeur Apple (erreur -34018).
+  static const _secure = FlutterSecureStorage(mOptions: MacOsOptions(usesDataProtectionKeychain: false));
 
   /// Le coffre sécurisé du système est-il utilisable ? Sous Linux, libsecret
   /// exige une session D-Bus (sinon le greffon interrompt l'application).

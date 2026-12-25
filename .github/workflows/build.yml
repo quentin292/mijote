@@ -1,16 +1,22 @@
 name: Tests et builds
+
 on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
+
 env:
   FLUTTER_VERSION: '3.50.3'
+
 jobs:
-  diag:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-26-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+  tests:
+    name: Analyse et tests
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -18,36 +24,194 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - run: sw_vers; uname -m; xcodebuild -version
-      - name: Bac à sable
-        continue-on-error: true
-        run: flutter test integration_test/mac_test.dart -d macos
-      - name: Bac à sable avec droit d'exécution
-        if: always()
-        continue-on-error: true
+      - run: flutter pub get
+      - name: Versions cohérentes (pubspec / application / tag)
         run: |
-          /usr/libexec/PlistBuddy -c 'Add :com.apple.security.files.user-selected.executable bool true' macos/Runner/DebugProfile.entitlements
-          flutter test integration_test/mac_test.dart -d macos
-      - name: Sans bac à sable
-        if: always()
-        continue-on-error: true
+          PUB=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          APP=$(grep -o "'[0-9.]*'" lib/app/version.dart | tr -d "'")
+          test "$PUB" = "$APP" || { echo "pubspec $PUB ≠ version.dart $APP"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then test "v$PUB" = "${GITHUB_REF#refs/tags/}" || { echo "tag ≠ $PUB"; exit 1; }; fi
+      - run: dart analyze lib test
+      - run: flutter test
+
+  web:
+    name: Page web (iPhone)
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --base-href /mijote/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  page:
+    name: Publier la page web
+    needs: web
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  windows:
+    name: Windows (installateur)
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Version
+        id: v
+        shell: bash
         run: |
-          /usr/libexec/PlistBuddy -c 'Set :com.apple.security.app-sandbox false' macos/Runner/DebugProfile.entitlements
-          flutter test integration_test/mac_test.dart -d macos
-      - name: Whisper
-        if: always()
-        continue-on-error: true
+          echo "version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')" >> "$GITHUB_OUTPUT"
+      - run: flutter build windows --release
+      - name: Inno Setup
+        shell: pwsh
         run: |
-          say -v '?' | grep fr_ || true
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DAppVersion=${{ steps.v.outputs.version }}" installer\mijote.iss
+      - name: Version portable (zip)
+        shell: pwsh
+        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath build\installer\Clairemomix-${{ steps.v.outputs.version }}-Windows-portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clairemomix-Windows
+          path: build/installer/*
+      - name: Publier la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/installer/*
+
+  macos:
+    name: macOS
+    needs: tests
+    # Machine Intel : les Mac Apple de GitHub manquent souvent, et le fichier
+    # produit fonctionne sur les deux puces.
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter build macos --release
+      - name: Archive
+        run: |
+          mkdir -p dist
+          APP=build/macos/Build/Products/Release/Clairemomix.app
+          codesign --verify --deep --strict "$APP"
+          # Puce Apple et puce Intel, pour l'application et ses composants.
+          for f in "$APP/Contents/MacOS/Clairemomix" "$APP"/Contents/Frameworks/*.framework; do
+            [ -d "$f" ] && f="$f/$(basename "$f" .framework)"
+            lipo "$f" -verify_arch arm64 x86_64 || { echo "$f : $(lipo -archs "$f")"; exit 1; }
+          done
+          ditto -c -k --sequesterRsrc --keepParent "$APP" dist/Clairemomix-macOS.zip
+      - name: La nouvelle version remplace l'ancienne et s'ouvre
+        run: flutter test test/mac_update_test.dart
+        env:
+          MIJOTE_TEST_ZIP: ${{ github.workspace }}/dist/Clairemomix-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clairemomix-macOS
+          path: dist/*
+      - name: Publier la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+
+  macos-essais:
+    name: Essais sur Mac (Trousseau, yt-dlp, Whisper)
+    needs: tests
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter test integration_test/mac_test.dart -d macos
+      - name: Transcription d'une recette dite par le Mac
+        run: |
           say -v Thomas -o /tmp/recette.m4a --file-format=m4af --data-format=aac "Pour cette recette, il faut deux cents grammes de farine, trois œufs et cent grammes de sucre. Mélangez la farine et le sucre. Ajoutez les œufs. Faites cuire trente minutes au four."
           MIJOTE_TEST_AUDIO=/tmp/recette.m4a flutter test integration_test/transcription_test.dart -d macos
-      - name: Release
-        if: always()
+
+  ios:
+    name: iOS (non signé)
+    needs: tests
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter build ios --release --no-codesign
+      - name: Paquet .ipa non signé
         run: |
-          git checkout macos
-          flutter build macos --release
-          APP=build/macos/Build/Products/Release/Clairemomix.app
-          lipo -archs "$APP/Contents/MacOS/Clairemomix"
-          for f in "$APP"/Contents/Frameworks/*.framework; do n=$(basename "$f" .framework); echo "$n: $(lipo -archs "$f/$n")"; done
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          codesign -d --entitlements - "$APP"
+          mkdir -p dist/Payload
+          cp -R build/ios/iphoneos/Runner.app dist/Payload/
+          cd dist && zip -qr Clairemomix-iOS-non-signe.ipa Payload && rm -rf Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clairemomix-iOS
+          path: dist/*
+      - name: Publier la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+
+  android:
+    name: Android (APK)
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Accepter les licences du SDK Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - run: flutter build apk --release
+      - run: mkdir -p dist && cp build/app/outputs/flutter-apk/app-release.apk dist/Clairemomix-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clairemomix-Android
+          path: dist/*
+      - name: Publier la version
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*

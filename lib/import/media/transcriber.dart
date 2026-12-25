@@ -10,7 +10,9 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
+import '../../core/utils/host.dart';
 import '../../domain/models.dart';
 import 'audio_fetcher.dart';
 import 'whisper_stub.dart' if (dart.library.ffi) 'package:whisper_ggml/whisper_ggml.dart';
@@ -129,6 +131,8 @@ class Transcriber {
 
   Future<String> transcribeFile(File file, {void Function(String)? onProgress}) async {
     onProgress?.call('Transcription de l\'audio sur cet appareil…');
+    // Whisper y travaille, mais macOS ne crée pas ce dossier de lui-même.
+    if (onMacOS) await (await getTemporaryDirectory()).create(recursive: true);
     final result = await _whisper.transcribe(
       model: settings.model.whisper,
       audioPath: file.path,

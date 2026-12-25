@@ -165,6 +165,18 @@ class _DriveSectionState extends ConsumerState<DriveSection> {
             child: Text(_busy ? 'Connexion…' : (onDesktop ? 'Se connecter à Google' : 'Relier cet appareil')),
           ),
         ),
+        if (onDesktop) ...[
+          const Divider(height: 32),
+          const HelpText('Un autre ordinateur est déjà relié ? Sur celui-ci, ouvrez « Relier un iPhone », touchez '
+              '« Copier le lien », puis collez-le ici. L\'ID client et le code secret ne sont alors pas nécessaires.'),
+          const SizedBox(height: 8),
+          TextField(controller: _code, obscureText: true, decoration: const InputDecoration(labelText: 'Lien copié')),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(onPressed: _busy ? null : _useCode, child: const Text('Relier avec ce lien')),
+          ),
+        ],
         if (kIsWeb) const HelpText('Sans liaison, vos recettes ne sont gardées que dans ce navigateur.'),
       ];
 }
