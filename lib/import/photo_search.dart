@@ -53,12 +53,17 @@ class FoundPhoto {
 typedef LinkedPhoto = ({String credit, Uint8List bytes});
 
 class PhotoSearch {
-  PhotoSearch({Fetcher? fetcher, this.pexelsKey})
+  PhotoSearch({
+    Fetcher? fetcher,
+    this.pexelsKey,
+    this.retryDelay = const Duration(seconds: 3),
+  })
     : _fetcher = fetcher ?? Fetcher();
   final Fetcher _fetcher;
 
   /// Clé Pexels de l'utilisateur ; sans elle, Pexels n'est pas interrogé.
   String? pexelsKey;
+  final Duration retryDelay;
 
   /// Wikimedia demande un nom de client qui identifie l'application. Un
   /// navigateur envoie déjà le sien, et refuserait celui-ci (CORS).
@@ -209,10 +214,17 @@ class PhotoSearch {
       'iiextmetadatafilter': 'Artist|LicenseShortName',
       'iiurlwidth': '1280',
     });
-    final body = jsonDecode((await _get(uri)).body) as Map;
-    // Commons répond « occupé » avec un code 200 : ce n'est pas « aucune photo ».
+    // La recherche de Commons répond souvent « occupé », avec un code 200 : un
+    // nouvel essai suffit en général, et ce n'est pas « aucune photo ».
+    var body = jsonDecode((await _get(uri)).body) as Map;
+    for (var i = 0; i < 2 && body['error'] != null; i++) {
+      await Future<void>.delayed(retryDelay);
+      body = jsonDecode((await _get(uri)).body) as Map;
+    }
     if (body['error'] != null) {
-      throw FetchException('La banque de photos est occupée. Réessayez dans une minute.');
+      throw FetchException(
+        'La banque de photos est occupée. Réessayez dans une minute.',
+      );
     }
     final scored = <(double, FoundPhoto)>[];
     for (final p in ((body['query'] as Map?)?['pages'] as List?) ?? const []) {
@@ -221,7 +233,7 @@ class PhotoSearch {
       final title = '${p['title']}'
           .replaceFirst(RegExp('^File:'), '')
           .replaceFirst(RegExp(r'\.\w+$'), '');
-      final score = commonsScore(
+      final score = photoScore(
         query: q,
         title: title,
         categories: [
@@ -257,22 +269,39 @@ class PhotoSearch {
       'category': 'photograph',
     });
     final body = jsonDecode((await _get(uri)).body) as Map;
-    return [
-      for (final r in (body['results'] as List?) ?? const [])
-        if (r is Map && '${r['url']}'.startsWith('https://'))
-          FoundPhoto(
-            url: '${r['url']}',
-            preview: r['thumbnail'] as String?,
-            title: _plain(r['title']) ?? 'Sans titre',
-            page: '${r['foreign_landing_url']}',
-            author: _plain(r['creator']),
-            license: [
-              r['license'],
-              r['license_version'],
-            ].nonNulls.join(' ').toUpperCase(),
-            source: 'Openverse',
-          ),
-    ];
+    final scored = <(double, FoundPhoto)>[];
+    for (final (i, r) in ((body['results'] as List?) ?? const []).indexed) {
+      if (r is! Map || !'${r['url']}'.startsWith('https://')) continue;
+      final title = _plain(r['title']) ?? 'Sans titre';
+      final score = photoScore(
+        query: q,
+        title: title,
+        categories: [
+          for (final t in (r['tags'] as List?) ?? const []) '${t['name']}',
+        ],
+        width: (r['width'] as num?)?.toInt(),
+        height: (r['height'] as num?)?.toInt(),
+        index: i,
+      );
+      if (score == null) continue;
+      scored.add((
+        score,
+        FoundPhoto(
+          url: '${r['url']}',
+          preview: r['thumbnail'] as String?,
+          title: title,
+          page: '${r['foreign_landing_url']}',
+          author: _plain(r['creator']),
+          license: [
+            r['license'],
+            r['license_version'],
+          ].nonNulls.join(' ').toUpperCase(),
+          source: 'Openverse',
+        ),
+      ));
+    }
+    scored.sort((a, b) => b.$1.compareTo(a.$1));
+    return [for (final (_, p) in scored) p];
   }
 
   Future<List<FoundPhoto>> _pexels(String q, String key) async {
@@ -313,18 +342,19 @@ final _foodWords = RegExp(
   r'cheeses?|sauces?|curr(y|ies)|gratins?|plats?|recettes?|desserts|gastronomy|breakfasts?|lunch|dinner)\b',
 );
 final _neverFood = RegExp(
-  r'\b(gallica|btv1b\w*|charivari|cartoons?|caricatures?|engravings?|postcards?|waffle irons?|fers? a gaufres?|gaufriers?)\b',
+  r'\b(gallica|btv1b\w*|charivari|cartoons?|caricatures?|engravings?|postcards?|waffle irons?|fers? a gaufres?|appareils?|'
+  r'vendors?|food trucks?|roulottes?|boutiques?|appliances|cafes in|user page images)\b',
 );
 final _notFood = RegExp(
   r'\b(paintings?|drawings?|prints|posters?|portraits?|'
   r'people|politicians?|maps?|logos?|signs?|buildings?|streets?|shops?|storefronts?|books?|newspapers?|stamps|'
   r'coats of arms|plants|flowers|trees|insects|birds|machines?|appliances?|packag(es|ing)|labels|'
-  r'manuscripts?|advertisements?)\b',
+  r'manuscripts?|advertisements?|shoppes?|house|motels?|lighting|making|eating|man|woman|girl|boy|selfie)\b',
 );
 
-/// Note une photo de Commons ; null si elle ne montre sûrement pas un plat
+/// Note une photo d'après ses mots ; null si elle ne montre sûrement pas un plat
 /// présentable (gravure, carte, image minuscule…).
-double? commonsScore({
+double? photoScore({
   required String query,
   required String title,
   List<String> categories = const [],

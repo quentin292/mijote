@@ -56,6 +56,8 @@ final _openverse = {
 class _FakeSearch implements PhotoSearch {
   @override
   String? pexelsKey;
+  @override
+  Duration get retryDelay => Duration.zero;
   final queries = <String>[];
   @override
   Future<List<FoundPhoto>> search(String query) async {
@@ -161,6 +163,25 @@ void main() {
     expect(openverse, ['penne creamy chicken']);
   });
 
+  test('Commons occupé : nouvel essai, puis message clair', () async {
+    var calls = 0;
+    PhotoSearch search({required int busy}) => PhotoSearch(
+      retryDelay: Duration.zero,
+      fetcher: Fetcher(
+        client: MockClient((r) async {
+          if (r.url.host != 'commons.wikimedia.org') return http.Response('', 429);
+          return http.Response(jsonEncode(calls++ < busy ? {'error': {'code': 'too-busy'}} : _commons), 200, headers: _json);
+        }),
+      ),
+    );
+    expect(await search(busy: 1).search('penne'), hasLength(2));
+    calls = 0;
+    await expectLater(
+      search(busy: 99).search('penne'),
+      throwsA(isA<FetchException>()),
+    );
+  });
+
   test('noms de plats préparés pour les banques', () {
     expect(photoWords('🔥 Gaufres ultra faciles en 10 min !!'), ['gaufres']);
     expect(englishName('Gratin de pommes de terre au fromage'), 'potato gratin cheese');
@@ -169,14 +190,14 @@ void main() {
 
   test('Commons : plats d’abord, gravures écartées', () {
     double? score(String title, List<String> cats) =>
-        commonsScore(query: 'gaufres', title: title, categories: cats, width: 1600, height: 1200);
+        photoScore(query: 'gaufres', title: title, categories: cats, width: 1600, height: 1200);
     expect(score('Boutique d’un marchand de gaufres', ['Category:Images from Gallica']), isNull);
     expect(score('Fers à gaufres', ['Category:Waffle irons']), isNull);
     expect(
       score('Gaufre à la crème', ['Category:Liège waffles'])!,
       greaterThan(score('Gaufrès, Jules', ['Category:Jules Gaufrès']) ?? 0),
     );
-    expect(commonsScore(query: 'x', title: 'x', width: 220, height: 90), isNull);
+    expect(photoScore(query: 'x', title: 'x', width: 220, height: 90), isNull);
   });
 
   test('Pexels : interrogé avec la clé seulement, en tête des résultats', () async {
