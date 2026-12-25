@@ -1,8 +1,9 @@
 /// Gestion de yt-dlp (ordinateurs uniquement) : téléchargement depuis les
 /// versions officielles GitHub, mise à jour automatique, exécution.
 ///
-/// yt-dlp sert à récupérer l'audio d'une vidéo quand la plateforme ne le
-/// rend pas accessible autrement (Instagram, Facebook, certains TikTok).
+/// yt-dlp sert à récupérer la légende ou l'audio d'une publication publique
+/// quand la plateforme ne les rend pas accessibles autrement (Instagram,
+/// Facebook, certains TikTok). Aucun compte n'est utilisé.
 library;
 
 import 'dart:convert';
@@ -113,6 +114,25 @@ class YtDlpManager {
     return install();
   }
 
+  /// Légende, auteur et miniature d'une publication, sans la télécharger.
+  Future<Map<String, dynamic>> describe(String url) async {
+    if (!isInstalled) throw YtDlpException('yt-dlp n\'est pas installé.');
+    final r = await Process.run(
+      binary.path,
+      // Une publication sans vidéo (photos) a aussi une légende.
+      ['--no-playlist', '--no-warnings', '--ignore-no-formats-error', '--skip-download', '--dump-single-json', url],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    ).timeout(const Duration(minutes: 1));
+    if (r.exitCode != 0) throw YtDlpException(_error(r.stderr as String, 'yt-dlp n\'a pas pu lire cette publication.'));
+    return jsonDecode(r.stdout as String) as Map<String, dynamic>;
+  }
+
+  static String _error(String stderr, String fallback) {
+    final line = stderr.split('\n').where((l) => l.contains('ERROR')).firstOrNull;
+    return line == null ? fallback : line.trim().replaceFirst('ERROR: ', '');
+  }
+
   /// Télécharge la meilleure piste audio (ou la vidéo) dans [outDir].
   Future<File> downloadAudio(String url, Directory outDir) async {
     if (!isInstalled) throw YtDlpException('yt-dlp n\'est pas installé.');
@@ -132,8 +152,7 @@ class YtDlpManager {
     ).timeout(const Duration(minutes: 5));
     final out = (r.stdout as String).trim().split('\n').where((l) => l.trim().isNotEmpty).toList();
     if (r.exitCode != 0 || out.isEmpty) {
-      final err = (r.stderr as String).trim().split('\n').where((l) => l.contains('ERROR')).take(1).join();
-      throw YtDlpException(err.isEmpty ? 'yt-dlp n\'a pas pu récupérer cette vidéo.' : err.replaceFirst('ERROR: ', ''));
+      throw YtDlpException(_error(r.stderr as String, 'yt-dlp n\'a pas pu récupérer cette vidéo.'));
     }
     final f = File(out.last.trim());
     if (!f.existsSync()) throw YtDlpException('Fichier audio introuvable après téléchargement.');
