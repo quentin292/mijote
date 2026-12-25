@@ -48,8 +48,9 @@ void main() {
   testWidgets('yt-dlp s’installe et s’exécute', (_) async {
     final support = await getApplicationSupportDirectory();
     final dir = Directory(p.join(support.path, 'essai-outils'));
+    await dir.create(recursive: true);
     addTearDown(() => dir.delete(recursive: true));
-    final ytdlp = YtDlpManager(dir);
+    final ytdlp = YtDlpManager(dir, client: _GitHubClient());
     final version = await ytdlp.install();
     expect(await ytdlp.installedVersion(), version);
   }, timeout: const Timeout(Duration(minutes: 5)));
