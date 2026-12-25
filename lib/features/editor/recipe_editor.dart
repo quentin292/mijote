@@ -14,6 +14,7 @@ import '../../domain/ingredient_parser.dart';
 import '../../domain/models.dart';
 import '../../import/import_service.dart';
 import '../../import/pending_import.dart';
+import '../../import/photo_search.dart';
 import 'photo_dialog.dart';
 
 class _IngRow {
@@ -241,7 +242,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
                 child: ListTile(
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(width: 56, height: 56, child: RecipeImage(recipe: d.recipe, iconSize: 20, cacheWidth: 160)),
+                    child: SizedBox(width: 56, height: 56, child: RecipeImage(recipe: d.recipe, cacheWidth: 160)),
                   ),
                   title: Text(d.recipe.title),
                   subtitle: Text(d.reasons.join(' · ')),
@@ -274,7 +275,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
   }
 
   Future<void> _findPhoto() async {
-    final found = await findPhotoDialog(context, query: _title.text.trim());
+    final found = await findPhotoDialog(context, recipe: _build());
     if (found == null || !mounted) return;
     setState(() {
       _newImage = found.bytes;
@@ -282,8 +283,8 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
       _dirty = true;
       // Les licences libres demandent de citer l'auteur. Une seule mention,
       // même après plusieurs essais.
-      final kept = _notes.text.split('\n').where((l) => !l.startsWith('Photo d\'illustration : '));
-      _notes.text = [...kept, found.photo.credit].join('\n').trim();
+      final kept = _notes.text.split('\n').where((l) => !l.startsWith(FoundPhoto.creditPrefix));
+      _notes.text = [...kept, if (found.credit.isNotEmpty) found.credit].join('\n').trim();
     });
   }
 
@@ -644,21 +645,14 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
   }
 
   Widget _photo() {
-    final scheme = Theme.of(context).colorScheme;
     Widget preview;
     if (_newImage != null) {
       preview = Image.memory(_newImage!, fit: BoxFit.cover, errorBuilder: (_, _, _) => RecipePlaceholder(recipe: r));
     } else if (!_removeImage && r.imageFile != null) {
       preview = RecipeImage(recipe: r);
     } else {
-      preview = Container(
-        color: scheme.surfaceContainer,
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.add_photo_alternate_outlined, size: 40, color: scheme.onSurfaceVariant),
-          const SizedBox(height: 6),
-          Text('Aucune photo', style: Theme.of(context).textTheme.bodySmall),
-        ]),
-      );
+      // Ce que la recette montrera tant qu'elle n'a pas de photo.
+      preview = RecipePlaceholder(recipe: _build());
     }
     final hasImage = _newImage != null || (!_removeImage && r.imageFile != null);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -692,7 +686,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
       TextButton.icon(
         onPressed: _findPhoto,
         icon: const Icon(Icons.image_search_rounded, size: 19),
-        label: const Text('Trouver une photo similaire'),
+        label: const Text('Photo ou dessin du plat'),
       ),
     ]);
   }

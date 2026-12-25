@@ -177,7 +177,7 @@ class _ClassicChip extends StatelessWidget {
           child: Row(children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(Radii.sm),
-              child: SizedBox(width: 48, height: 48, child: RecipeImage(recipe: recipe, iconSize: 20, cacheWidth: 120)),
+              child: SizedBox(width: 48, height: 48, child: RecipeImage(recipe: recipe, cacheWidth: 120)),
             ),
             const SizedBox(width: 10),
             ConstrainedBox(
@@ -215,7 +215,7 @@ class _LogTile extends ConsumerWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(Radii.sm),
-              child: SizedBox(width: 72, height: 72, child: RecipeImage(recipe: recipe, iconSize: 26, cacheWidth: 200)),
+              child: SizedBox(width: 72, height: 72, child: RecipeImage(recipe: recipe, cacheWidth: 200)),
             ),
             const SizedBox(width: 14),
             Expanded(

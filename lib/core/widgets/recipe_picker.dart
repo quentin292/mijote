@@ -69,7 +69,7 @@ class _PickerDialogState extends ConsumerState<_PickerDialog> {
                       return ListTile(
                         leading: ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: SizedBox(width: 48, height: 48, child: RecipeImage(recipe: r, iconSize: 18, cacheWidth: 140)),
+                          child: SizedBox(width: 48, height: 48, child: RecipeImage(recipe: r, cacheWidth: 140)),
                         ),
                         title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: sel && widget.multiple && r.servings != null

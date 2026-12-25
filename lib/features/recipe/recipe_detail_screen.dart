@@ -94,7 +94,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                       flex: 11,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(Radii.xl),
-                        child: AspectRatio(aspectRatio: 4 / 3, child: Hero(tag: 'img-${r.id}', child: RecipeImage(recipe: r, iconSize: 64))),
+                        child: AspectRatio(aspectRatio: 4 / 3, child: Hero(tag: 'img-${r.id}', child: RecipeImage(recipe: r))),
                       ),
                     ),
                     const SizedBox(width: 36),
@@ -140,7 +140,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         ],
         flexibleSpace: FlexibleSpaceBar(
           stretchModes: const [StretchMode.zoomBackground],
-          background: Hero(tag: 'img-${r.id}', child: RecipeImage(recipe: r, iconSize: 56)),
+          background: Hero(tag: 'img-${r.id}', child: RecipeImage(recipe: r)),
         ),
       ),
       SliverToBoxAdapter(

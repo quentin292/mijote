@@ -489,7 +489,7 @@ class _TodayPlan extends StatelessWidget {
                   child: SizedBox(
                     width: 56,
                     height: 56,
-                    child: r != null ? RecipeImage(recipe: r, iconSize: 22, cacheWidth: 160) : const Icon(Icons.restaurant_rounded),
+                    child: r != null ? RecipeImage(recipe: r, cacheWidth: 160) : const Icon(Icons.restaurant_rounded),
                   ),
                 ),
                 title: Text(r?.title ?? e.label ?? 'Repas', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall),
