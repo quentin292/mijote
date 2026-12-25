@@ -25,7 +25,12 @@ Une version **portable** (`…-Windows-portable.zip`) est aussi fournie : décom
 
 ### macOS
 1. Téléchargez `Clairemomix-macOS.zip`, décompressez-le et glissez **Clairemomix** dans *Applications*.
-2. L'application n'est pas notariée par Apple : au premier lancement, faites **clic droit → Ouvrir**, puis **Ouvrir**. (Sur macOS 15 et plus : *Réglages système → Confidentialité et sécurité → Ouvrir quand même*.)
+2. Ouvrez-la. Elle n'est pas validée par Apple : macOS la bloque la première fois. Allez dans *Réglages Système → Confidentialité et sécurité*, tout en bas, et cliquez sur **Ouvrir quand même**.
+3. Si macOS demande l'accès au **Trousseau**, choisissez **Toujours autoriser** : la liaison Google Drive et la clé Claude y sont gardées. Il peut le redemander après une mise à jour.
+
+Le même fichier convient aux Mac à puce Apple et à puce Intel.
+
+**Passer du PC au Mac** : sur le PC, *Paramètres → Synchronisation → Relier un iPhone → Copier le lien* ; sur le Mac, collez ce lien dans *Paramètres → Synchronisation → Google Drive*. Les recettes arrivent par Drive. Ce lien ouvre l'accès à vos recettes : ne le partagez pas. Les clés Claude et les réglages ne suivent pas.
 
 ### iPhone / iPad : page web (le plus simple)
 Rien à installer, ni Mac, ni Sideloadly. Il faut que l'ordinateur soit relié à Google Drive (voir *Google Drive* plus bas).
@@ -66,7 +71,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
 | **Apparence** | Cinq palettes de couleurs (Sauge, Terracotta, Océan, Prune, Ardoise), en clair et en sombre, dans *Paramètres → Apparence*. Sur ordinateur, la fenêtre retient sa taille et sa position. |
 | **Sauvegarde** | Export/restauration (ZIP : JSON ouvert + photos), sauvegarde automatique quotidienne (10 conservées), restauration **par fusion sans perte**. |
 | **Transcription audio** | Si la légende ne contient pas la recette, les sous-titres publics de la vidéo sont lus (YouTube, TikTok). À défaut, l'audio de la vidéo est transcrit **sur l'appareil** avec Whisper (modèle « Rapide » 141 Mo ou « Précis » 465 Mo, téléchargé une fois). Ingrédients et étapes tirés de l'oral marqués « à vérifier », transcription complète dans les notes. À activer dans *Paramètres → Import et IA*. |
-| **Mises à jour** | Vérification à chaque lancement (puis toutes les 6 h). Windows : téléchargement en arrière-plan puis installation silencieuse automatique après un compte à rebours de 15 s (bouton « Plus tard » : installation au lancement suivant), relance automatique. macOS, iPhone, Android : la nouvelle version est signalée avec un lien. yt-dlp est mis à jour chaque semaine. |
+| **Mises à jour** | Vérification à chaque lancement (puis toutes les 6 h). Windows : téléchargement en arrière-plan puis installation silencieuse automatique après un compte à rebours de 15 s (bouton « Plus tard » : installation au lancement suivant), relance automatique. macOS : de même ; si le système l'empêche, la nouvelle version est signalée avec un lien. iPhone, Android : la nouvelle version est signalée avec un lien. yt-dlp est mis à jour chaque semaine. |
 | **Synchronisation** | Directe entre vos appareils sur le même réseau, chiffrée, automatique (voir plus bas). |
 
 ### Ce qui n'est pas possible (et pourquoi)
