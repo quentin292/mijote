@@ -264,6 +264,17 @@ void main() {
     }
   });
 
+  test('résultats réels de Commons : plats reconnus, le reste écarté', () {
+    bool sure(String title, String photo, String categories) =>
+        showsDish(photo, categories.split(';')) && sameDish(title, '$photo $categories');
+    expect(sure('Tarte aux pommes facile', 'Tarte aux pommes 25', 'Tartes aux pommes françaises'), isTrue);
+    expect(sure('Penne crémeuses au poulet', 'Chicken penne alfredo', 'Chicken Alfredo;Pasta dishes of the United States'), isTrue);
+    expect(sure('Blanquette de veau', 'Blanquette de veau, Julien, Paris', 'Cuisine of France;Veal dishes of France'), isTrue);
+    expect(sure('Gaufres', 'Gaufrès, Jules', 'Jules Gaufrès'), isFalse);
+    expect(sure('Gaufres', 'Fers à gaufres-Musée historique', 'Waffle irons'), isFalse);
+    expect(sure('Penne au poulet', 'Sedani', 'Pasta dishes of Turkey'), isFalse);
+  });
+
   test('photo sûre à l’import : le bon plat ou rien', () async {
     final jpg = Uint8List.fromList([0xFF, 0xD8, ...List.filled(20, 0)]);
     final asked = <String>[];

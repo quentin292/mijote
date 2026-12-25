@@ -391,7 +391,7 @@ class PhotoSearch {
 
 final _foodWords = RegExp(
   r'\b(foods?|dish(es)?|cuisine|cooking|desserts?|cakes?|pastr(y|ies)|breads?|soups?|salads?|stews?|meals?|'
-  r'waffles?|crepes?|pancakes?|pizzas?|pasta|noodles?|sandwich(es)?|burgers?|hamburgers?|pies?|tarts?|cookies|'
+  r'waffles?|crepes?|pancakes?|pizzas?|pasta|noodles?|sandwich(es)?|burgers?|hamburgers?|pies?|tart(e?s)?|tarte|gaufres?|gateaux?|soupes?|salades?|cookies|'
   r'cheeses?|sauces?|curr(y|ies)|gratins?|plats?|recettes?|desserts|gastronomy|breakfasts?|lunch|dinner)\b',
 );
 final _neverFood = RegExp(
