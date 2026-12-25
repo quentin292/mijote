@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart' show mergeSort;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../core/utils/text.dart';
@@ -25,6 +26,8 @@ class FoundPhoto {
     this.author,
     this.license,
     this.source = '',
+    this.words = '',
+    this.showsDish = false,
   }) : preview = preview ?? url;
   final String url;
 
@@ -39,6 +42,12 @@ class FoundPhoto {
 
   /// Banque d'origine, à afficher avec la photo.
   final String source;
+
+  /// Titre et mots-clés, pour vérifier qu'il s'agit du bon plat.
+  final String words;
+
+  /// Classée parmi les plats, et rien d'autre ne laisse penser le contraire.
+  final bool showsDish;
 
   String get credit => [
     '$creditPrefix$title',
@@ -107,6 +116,41 @@ class PhotoSearch {
         for (final l in lists)
           if (i < l.length && seen.add(l[i].url)) l[i],
     ];
+  }
+
+  /// Une vraie photo du plat [title], ou null si aucune n'est assez sûre. Sert
+  /// à l'import, sans choix de l'utilisateur : le contrôle est donc strict.
+  Future<LinkedPhoto?> findSure(String title) async {
+    final words = photoWords(title);
+    if (words.isEmpty) return null;
+    final english = englishName(title);
+    final key = pexelsKey;
+    final sources = [
+      if (key != null) () => _pexels(english, key),
+      () => _commonsWidening(words, words.join(' '), english),
+      // En dernier : Openverse n'accepte que quelques recherches par jour.
+      () => _openverse(english),
+    ];
+    for (final source in sources) {
+      final List<FoundPhoto> found;
+      try {
+        found = await source();
+      } catch (_) {
+        continue;
+      }
+      // La plus proche d'abord : le moins de mots en plus dans son titre.
+      int extra(FoundPhoto p) => significantWords(p.title).length;
+      final sure = [
+        for (final p in found)
+          if (p.showsDish && sameDish(title, p.words)) p,
+      ];
+      mergeSort(sure, compare: (a, b) => extra(a).compareTo(extra(b)));
+      for (final p in sure.take(2)) {
+        final bytes = await download(p);
+        if (bytes != null) return (credit: p.credit, bytes: bytes);
+      }
+    }
+    return null;
   }
 
   Future<Uint8List?> download(FoundPhoto photo) async {
@@ -233,12 +277,14 @@ class PhotoSearch {
       final title = '${p['title']}'
           .replaceFirst(RegExp('^File:'), '')
           .replaceFirst(RegExp(r'\.\w+$'), '');
+      final categories = [
+        for (final c in (p['categories'] as List?) ?? const [])
+          '${c['title']}'.replaceFirst('Category:', ''),
+      ];
       final score = photoScore(
         query: q,
         title: title,
-        categories: [
-          for (final c in (p['categories'] as List?) ?? const []) '${c['title']}',
-        ],
+        categories: categories,
         width: (info['width'] as num?)?.toInt(),
         height: (info['height'] as num?)?.toInt(),
         index: (p['index'] as num?)?.toInt() ?? 0,
@@ -255,6 +301,8 @@ class PhotoSearch {
           author: _plain(info['extmetadata']?['Artist']?['value']),
           license: _plain(info['extmetadata']?['LicenseShortName']?['value']),
           source: 'Wikimedia Commons',
+          words: '$title ${categories.join(' ')}',
+          showsDish: showsDish(title, categories),
         ),
       ));
     }
@@ -273,12 +321,13 @@ class PhotoSearch {
     for (final (i, r) in ((body['results'] as List?) ?? const []).indexed) {
       if (r is! Map || !'${r['url']}'.startsWith('https://')) continue;
       final title = _plain(r['title']) ?? 'Sans titre';
+      final tags = [
+        for (final t in (r['tags'] as List?) ?? const []) '${t['name']}',
+      ];
       final score = photoScore(
         query: q,
         title: title,
-        categories: [
-          for (final t in (r['tags'] as List?) ?? const []) '${t['name']}',
-        ],
+        categories: tags,
         width: (r['width'] as num?)?.toInt(),
         height: (r['height'] as num?)?.toInt(),
         index: i,
@@ -297,6 +346,8 @@ class PhotoSearch {
             r['license_version'],
           ].nonNulls.join(' ').toUpperCase(),
           source: 'Openverse',
+          words: '$title ${tags.join(' ')}',
+          showsDish: showsDish(title, tags),
         ),
       ));
     }
@@ -329,6 +380,8 @@ class PhotoSearch {
             author: _plain(p['photographer']),
             license: 'Pexels',
             source: 'Pexels',
+            words: _plain(p['alt']) ?? '',
+            showsDish: showsDish(_plain(p['alt']) ?? '', const [], trusted: true),
           ),
     ];
   }
@@ -351,6 +404,15 @@ final _notFood = RegExp(
   r'coats of arms|plants|flowers|trees|insects|birds|machines?|appliances?|packag(es|ing)|labels|'
   r'manuscripts?|advertisements?|shoppes?|house|motels?|lighting|making|eating|man|woman|girl|boy|selfie)\b',
 );
+
+/// La photo montre-t-elle sûrement un plat ? [trusted] : la banque ne classe pas
+/// ses photos, mais ne propose que des photos soignées.
+bool showsDish(String title, List<String> categories, {bool trusted = false}) {
+  final all = foldText('${categories.join(' ; ')} ; $title');
+  return !_neverFood.hasMatch(all) &&
+      !_notFood.hasMatch(all) &&
+      (trusted || _foodWords.hasMatch(foldText(categories.join(' ; '))));
+}
 
 /// Note une photo d'après ses mots ; null si elle ne montre sûrement pas un plat
 /// présentable (gravure, carte, image minuscule…).

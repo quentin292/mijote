@@ -17,6 +17,7 @@ import 'update_service.dart';
 import '../data/backup_service.dart';
 import '../data/db/database.dart';
 import '../data/image_store.dart';
+import '../data/photo_key.dart';
 import '../data/repository.dart';
 import '../data/sync/sync_controller.dart';
 import '../data/sync/sync_service.dart';
@@ -48,7 +49,7 @@ class AppServices {
     load: _loadDriveAccount,
     store: _storeDriveAccount,
     // Les liens envoyés depuis l'iPhone sont lus par l'ordinateur.
-    afterSync: onDesktop ? () => completePendingImports(repo, images, importer) : null,
+    afterSync: onDesktop ? () => completePendingImports(repo, images, importer, photos: loadPhotoSearch) : null,
   );
   static const _secure = FlutterSecureStorage();
 

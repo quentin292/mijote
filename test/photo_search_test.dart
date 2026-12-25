@@ -71,6 +71,8 @@ class _FakeSearch implements PhotoSearch {
   @override
   Future<Uint8List?> download(FoundPhoto photo) async => Uint8List(3);
   @override
+  Future<LinkedPhoto?> findSure(String title) async => null;
+  @override
   Future<void> checkPexels(String key) async {}
   @override
   Future<LinkedPhoto> fromLink(String link) async =>
@@ -239,6 +241,71 @@ void main() {
     for (final bad in ['https://site.test/vide', 'https://site.test/non', 'pas un lien', 'file:///etc/passwd']) {
       await expectLater(search.fromLink(bad), throwsA(isA<FetchException>()), reason: bad);
     }
+  });
+
+  test('même plat : tous les mots du titre, en français ou en anglais', () {
+    for (final (title, photo) in [
+      ('Gaufres ultra faciles', 'Gaufre molle Waffles'),
+      ('Penne crémeuses au poulet', 'Chicken penne on a plate'),
+      ('Gratin de pommes de terre', 'Potato gratin'),
+      ('Gratin de pommes de terre', 'Gratin de pommes de terre'),
+      ('Fondant au chocolat', 'Chocolate fondant'),
+    ]) {
+      expect(sameDish(title, photo), isTrue, reason: '$title / $photo');
+    }
+    for (final (title, photo) in [
+      ('Penne au poulet', 'Penne with tomato sauce'),
+      ('Tarte aux pommes', 'Tarte au citron'),
+      ('Gâteau de Mamie Jeanne', 'Chocolate cake'),
+      ('Fondant au chocolat', 'Chocolate bar'),
+      ('Recette facile', 'Waffles'),
+    ]) {
+      expect(sameDish(title, photo), isFalse, reason: '$title / $photo');
+    }
+  });
+
+  test('photo sûre à l’import : le bon plat ou rien', () async {
+    final jpg = Uint8List.fromList([0xFF, 0xD8, ...List.filled(20, 0)]);
+    final asked = <String>[];
+    PhotoSearch search(String title, String category) => PhotoSearch(
+      retryDelay: Duration.zero,
+      fetcher: Fetcher(
+        client: MockClient((r) async {
+          asked.add(r.url.host);
+          return switch (r.url.host) {
+            'commons.wikimedia.org' => http.Response(
+              jsonEncode({
+                'query': {
+                  'pages': [
+                    {
+                      'index': 1,
+                      'title': 'File:$title.jpg',
+                      'categories': [
+                        {'title': 'Category:$category'},
+                      ],
+                      'imageinfo': [
+                        {'thumburl': 'https://upload.test/1.jpg', 'descriptionurl': 'https://commons.test/1'},
+                      ],
+                    },
+                  ],
+                },
+              }),
+              200,
+              headers: _json,
+            ),
+            'upload.test' => http.Response.bytes(jpg, 200),
+            _ => http.Response('', 429),
+          };
+        }),
+      ),
+    );
+    final found = await search('Gaufre molle', 'Waffles').findSure('Gaufres');
+    expect(found?.bytes, jpg);
+    expect(found?.credit, startsWith(FoundPhoto.creditPrefix));
+    expect(asked, isNot(contains('api.openverse.org')), reason: 'Openverse est gardé pour la fin');
+    expect(await search('Gaufres Martinez', 'Waffle vendors in France').findSure('Gaufres'), isNull);
+    expect(await search('Tarte au citron', 'Tarts').findSure('Tarte aux pommes'), isNull);
+    expect(await search('x', 'y').findSure('🔥🔥'), isNull);
   });
 
   test('dessin choisi d’après le titre, les ingrédients puis la catégorie', () {

@@ -51,10 +51,46 @@ const _phrases = {
 
 /// Mots utiles d'un titre, quatre au plus : une banque exige souvent de les
 /// retrouver tous.
-List<String> photoWords(String title) => [
-  for (final w in significantWords(title))
-    if (!_fluff.contains(singularize(w)) && !_fluff.contains(w) && !RegExp(r'^\d').hasMatch(w)) w,
-].take(4).toList();
+List<String> photoWords(String title) => _usefulWords(title).take(4).toList();
+
+Iterable<String> _usefulWords(String title) => significantWords(title).where(
+  (w) => !_fluff.contains(singularize(w)) && !_fluff.contains(w) && !RegExp(r'^\d').hasMatch(w),
+);
+
+/// Textures et cuissons : une photo du même plat ne les cite pas toujours.
+const _texture = {
+  'cremeux', 'cremeuse', 'moelleux', 'moelleuse', 'croustillant', 'croustillante', 'fondant', 'fondante', 'croquant',
+  'croquante', 'onctueux', 'onctueuse', 'leger', 'legere', 'frais', 'fraiche', 'chaud', 'chaude',
+};
+final _textureKeys = _texture.map(singularize).toSet();
+
+Set<String> _keys(String text) => normalizeForMatch(text).split(' ').where((w) => w.isNotEmpty).map(singularize).toSet();
+
+/// La photo décrite par [photoText] montre-t-elle vraiment le plat [title] ?
+/// Chaque mot du titre doit s'y retrouver, en français ou en anglais. Dans le
+/// doute, non : un dessin vaut mieux que la photo d'un autre plat.
+bool sameDish(String title, String photoText) {
+  final found = _keys(photoText);
+  var rest = ' ${_usefulWords(title).map(singularize).join(' ')} ';
+  // Les expressions gardent leurs petits mots dans la liste, pas ici.
+  final needs = <List<Set<String>>>[];
+  for (final MapEntry(:key, :value) in _phrases.entries) {
+    final words = significantWords(key).map(singularize).toList();
+    final needle = ' ${words.join(' ')} ';
+    if (!rest.contains(needle)) continue;
+    needs.add([words.toSet(), _keys(value)]);
+    rest = rest.replaceFirst(needle, ' ');
+  }
+  final words = rest.split(' ').where((w) => w.isNotEmpty).toList();
+  // « Fondant au chocolat » : le premier mot est le plat, même s'il dit aussi
+  // une texture.
+  final first = _usefulWords(title).map(singularize).firstOrNull;
+  for (final w in words) {
+    if (_textureKeys.contains(w) && w != first) continue;
+    needs.add([{w}, if (_englishByKey[w] case final String e) _keys(e)]);
+  }
+  return needs.isNotEmpty && needs.every((any) => any.any(found.containsAll));
+}
 
 /// Le nom du plat en anglais ; un mot inconnu (« blanquette ») est gardé.
 String englishName(String title) {

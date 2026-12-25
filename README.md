@@ -83,6 +83,7 @@ Installez `Clairemomix-Android.apk` (autorisez l'installation depuis cette sourc
   
   Si l'une de ces deux IA est activée, seul le **texte public de la recette importée** (12 000 caractères maximum) lui est envoyé, et seulement si l'analyse locale ne suffit pas. Jamais votre bibliothèque, vos notes, vos photos, votre planning ni vos courses. La réponse de l'IA est vérifiée : un ingrédient absent du texte d'origine est marqué comme incertain.
 - **Photo ou dessin du plat** (bouton de la fiche en modification) :
+  - *À l'import* : si la source ne donne pas d'image, le nom du plat est envoyé à ces mêmes banques pour trouver une vraie photo. Elle n'est gardée que si tous les mots du titre s'y retrouvent ; sinon la recette montre le dessin.
   - *Photos* : le nom du plat, traduit en anglais sur l'appareil, est envoyé à Wikimedia Commons et Openverse quand vous lancez la recherche. Sur ordinateur, Pexels s'y ajoute si vous collez votre clé gratuite ; elle reste dans le coffre sécurisé de l'ordinateur. L'auteur et la licence de la photo choisie sont ajoutés aux notes.
   - *Internet* : le nom du plat est envoyé à Google Images quand vous ouvrez la recherche. Sur ordinateur, l'app télécharge la photo dont vous collez l'adresse.
   - *Dessin* : choisi sur l'appareil d'après le titre et les ingrédients, rien n'est envoyé. Il s'affiche aussi sur toute recette sans photo. Dessins : [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) de Microsoft, licence MIT (`assets/dessins/LICENSE.txt`).

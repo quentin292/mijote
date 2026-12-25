@@ -237,8 +237,8 @@ class _PhotoDialogState extends State<_PhotoDialog> {
       const SizedBox(height: 8),
       Text(
         'Ces mots sont envoyés à ${_hasKey ? 'Pexels, ' : ''}Wikimedia Commons '
-        'et Openverse, des banques de photos libres. Rien n’est envoyé avant '
-        'votre recherche.',
+        'et Openverse, des banques de photos libres, quand vous lancez la '
+        'recherche.',
         style: t.bodySmall,
       ),
       if (widget.photoKey.available) ..._pexels(),
