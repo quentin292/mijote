@@ -39,11 +39,8 @@ enum SettingsSection {
   final String label;
   final IconData icon;
 
-  /// Rubriques utiles ici : dans un navigateur, c'est l'ordinateur qui importe.
-  static final available = [for (final s in values) if (!kIsWeb || s != importing) s];
-
   static SettingsSection? fromKey(String? k) =>
-      available.where((s) => s.key == k || s.name == k).firstOrNull;
+      values.where((s) => s.key == k || s.name == k).firstOrNull;
 }
 
 class SettingsScreen extends ConsumerWidget {
@@ -67,7 +64,7 @@ class SettingsScreen extends ConsumerWidget {
               child: ListView(padding: EdgeInsets.fromLTRB(pad, 22, 12, 22), children: [
                 Text('Paramètres', style: t.headlineLarge),
                 const SizedBox(height: 18),
-                for (final s in SettingsSection.available)
+                for (final s in SettingsSection.values)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 2),
                     child: ListTile(
@@ -115,7 +112,7 @@ class SettingsScreen extends ConsumerWidget {
             SettingsCard(
               padding: const EdgeInsets.symmetric(vertical: 6),
               children: [
-                for (final s in SettingsSection.available)
+                for (final s in SettingsSection.values)
                   ListTile(
                     leading: Icon(s.icon),
                     title: Text(s.label),

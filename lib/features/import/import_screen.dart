@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,12 +11,17 @@ import '../../core/widgets/common.dart';
 import '../../core/widgets/icons.dart';
 import '../../domain/models.dart';
 import '../../import/ai/ai_provider.dart';
+import '../../import/ai/claude.dart';
+import '../../import/fetcher.dart';
 import '../../import/import_service.dart';
 import '../../import/pending_import.dart';
 import '../../import/platform.dart';
 import '../editor/recipe_editor.dart';
+import 'missing_recipe.dart';
 
-enum _Phase { input, analyzing, review }
+enum _Phase { input, analyzing, missing, review }
+
+enum _Mode { link, text, images }
 
 class ImportScreen extends ConsumerStatefulWidget {
   const ImportScreen({super.key, this.initialUrl, this.autoStart = false, this.textMode = false});
@@ -30,7 +36,8 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
   late final _url = TextEditingController(text: widget.initialUrl ?? '');
   final _text = TextEditingController();
   final _textSource = TextEditingController();
-  late bool _textMode = widget.textMode;
+  final List<Uint8List> _images = [];
+  late _Mode _mode = widget.textMode ? _Mode.text : _Mode.link;
   _Phase _phase = _Phase.input;
   String _progress = '';
   ImportDraft? _draft;
@@ -73,29 +80,45 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       showMessage(context, 'Collez un lien commençant par https://');
       return;
     }
-    if (kIsWeb) return _sendToComputer(url);
+    await _run((importer) => importer.importUrl(url, onProgress: _onProgress));
+  }
+
+  void _onProgress(String s) {
+    if (mounted) setState(() => _progress = s);
+  }
+
+  /// Lance [work], puis montre la fiche, ou les autres moyens de lire la
+  /// recette si elle est vide. En cas d'échec, revient à l'écran de départ.
+  Future<void> _run(Future<ImportDraft> Function(ImportService importer) work) async {
+    final from = _phase;
     setState(() {
       _phase = _Phase.analyzing;
       _progress = 'Préparation…';
     });
-    final importer = await ref.read(servicesProvider).importer();
-    final draft = await importer.importUrl(url, onProgress: (s) {
-      if (mounted) setState(() => _progress = s);
-    });
-    if (!mounted) return;
-    setState(() {
-      _draft = draft;
-      _phase = _Phase.review;
-    });
+    try {
+      final draft = await work(await ref.read(servicesProvider).importer());
+      if (!mounted) return;
+      setState(() {
+        _draft = draft;
+        _revision++;
+        _phase = draft.isEmpty ? _Phase.missing : _Phase.review;
+      });
+    } on AiException catch (e) {
+      _failed(from, e.message);
+    } on FetchException catch (e) {
+      _failed(from, e.message);
+    }
   }
 
-  /// Page web : l'ordinateur fera l'import (voir `pending_import.dart`).
+  void _failed(_Phase from, String message) {
+    if (!mounted) return;
+    setState(() => _phase = from);
+    showMessage(context, message);
+  }
+
+  /// Confie le lien à l'ordinateur (voir `pending_import.dart`).
   Future<void> _sendToComputer(String url) async {
     final s = ref.read(servicesProvider);
-    if (!s.drive.connected) {
-      showMessage(context, 'Reliez d\'abord cet appareil dans Paramètres → Synchronisation.');
-      return;
-    }
     final r = await requestImport(s.repo, url);
     if (!mounted) return;
     showMessage(context, isPendingImport(r) ? 'Lien envoyé à votre ordinateur.' : 'Cette recette est déjà dans votre carnet.');
@@ -107,21 +130,33 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       showMessage(context, 'Collez d\'abord le texte de la recette.');
       return;
     }
-    setState(() {
-      _phase = _Phase.analyzing;
-      _progress = 'Analyse du texte…';
-    });
-    final importer = await ref.read(servicesProvider).importer();
     final src = extractUrl(_textSource.text);
-    final draft = await importer.importText(_text.text, sourceUrl: src, onProgress: (s) {
-      if (mounted) setState(() => _progress = s);
-    });
-    if (!mounted) return;
-    setState(() {
-      _draft = draft;
-      _phase = _Phase.review;
-    });
+    await _run((importer) => importer.importText(_text.text, sourceUrl: src, onProgress: _onProgress));
   }
+
+  Future<void> _pickImages() async {
+    // Une liste de formats plutôt que « image » : l'iPhone convertit alors
+    // ses photos HEIC, que Claude ne lit pas, en JPEG.
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+      dialogTitle: 'Choisir les captures d\'écran',
+    );
+    final picked = [for (final f in files) await f.readAsBytes()];
+    if (picked.isEmpty || !mounted) return;
+    setState(() => _images.addAll(picked.take(ClaudeClient.maxImages - _images.length)));
+    if (_images.length == ClaudeClient.maxImages) showMessage(context, '${ClaudeClient.maxImages} images au maximum par recette.');
+  }
+
+  Future<void> _analyzeImages() =>
+      _run((importer) => importer.importImages(_images, sourceUrl: extractUrl(_textSource.text), onProgress: _onProgress));
+
+  /// Repart du lien vide avec le texte ou les captures de la publication.
+  void _completeWith(_Mode mode) => setState(() {
+        _textSource.text = _draft?.recipe.sourceUrl ?? '';
+        _mode = mode;
+        _phase = _Phase.input;
+      });
 
   /// Import incomplet : relecture par Claude, à la demande seulement.
   Future<void> _askClaude() async {
@@ -182,6 +217,30 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     ]);
   }
 
+  bool get _draftShown => _phase == _Phase.review || _phase == _Phase.missing;
+
+  Widget _missing() {
+    final draft = _draft!;
+    final url = draft.recipe.sourceUrl;
+    return MissingRecipe(
+      key: const ValueKey('missing'),
+      draft: draft,
+      onImages: () => _completeWith(_Mode.images),
+      onText: () => _completeWith(_Mode.text),
+      onDish: (dish) => _run((i) async {
+        await i.findByName(draft, dish, onProgress: _onProgress);
+        return draft;
+      }),
+      onPage: (page) => _run((i) async {
+        await i.usePage(draft, page, onProgress: _onProgress);
+        return draft;
+      }),
+      onRetry: url == null ? null : () => _run((i) => i.importUrl(url, onProgress: _onProgress)),
+      onComputer: kIsWeb && url != null && ref.read(servicesProvider).drive.connected ? () => _sendToComputer(url) : null,
+      onManual: () => setState(() => _phase = _Phase.review),
+    );
+  }
+
   void _close() => context.canPop() ? context.pop() : context.go('/');
 
   @override
@@ -189,9 +248,9 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: _phase == _Phase.review ? 'Retour' : 'Fermer',
-          icon: Icon(_phase == _Phase.review ? Icons.arrow_back_rounded : Icons.close_rounded),
-          onPressed: () => _phase == _Phase.review ? setState(() => _phase = _Phase.input) : _close(),
+          tooltip: _draftShown ? 'Retour' : 'Fermer',
+          icon: Icon(_draftShown ? Icons.arrow_back_rounded : Icons.close_rounded),
+          onPressed: () => _draftShown ? setState(() => _phase = _Phase.input) : _close(),
         ),
         title: Text(_phase == _Phase.review ? 'Vérifier la recette' : 'Ajouter une recette'),
       ),
@@ -200,6 +259,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         child: switch (_phase) {
           _Phase.input => _input(context),
           _Phase.analyzing => _analyzing(context),
+          _Phase.missing => _missing(),
           _Phase.review => _review(context),
         },
       ),
@@ -223,16 +283,18 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
               'Clairemomix récupère les informations publiques et prépare une fiche que vous pourrez vérifier.',
               style: t.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 22),
-          SegmentedButton<bool>(
+          SegmentedButton<_Mode>(
+            showSelectedIcon: false,
             segments: const [
-              ButtonSegment(value: false, icon: Icon(Icons.link_rounded), label: Text('Depuis un lien')),
-              ButtonSegment(value: true, icon: Icon(Icons.notes_rounded), label: Text('Coller le texte')),
+              ButtonSegment(value: _Mode.link, icon: Icon(Icons.link_rounded), label: Text('Lien')),
+              ButtonSegment(value: _Mode.text, icon: Icon(Icons.notes_rounded), label: Text('Texte')),
+              ButtonSegment(value: _Mode.images, icon: Icon(Icons.image_outlined), label: Text('Images')),
             ],
-            selected: {_textMode},
-            onSelectionChanged: (v) => setState(() => _textMode = v.first),
+            selected: {_mode},
+            onSelectionChanged: (v) => setState(() => _mode = v.first),
           ),
           const SizedBox(height: 22),
-          if (!_textMode) ...[
+          if (_mode == _Mode.link) ...[
             if (_clipboardUrl != null && _url.text.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
@@ -279,20 +341,14 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
             FilledButton.icon(
               onPressed: extractUrl(_url.text) == null ? null : _analyze,
               icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text(kIsWeb ? 'Envoyer à mon ordinateur' : 'Analyser la recette'),
+              label: const Text('Analyser la recette'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
             ),
             const SizedBox(height: 26),
-            if (kIsWeb)
-              const InfoBanner(
-                icon: Icons.computer_rounded,
-                title: 'Votre ordinateur fait l\'import',
-                message: 'Une page web n\'a pas le droit de lire TikTok ou Instagram. La recette sera complétée quand '
-                    'Clairemomix sera ouvert sur l\'ordinateur relié. « Coller le texte » marche tout de suite.',
-              )
-            else
-              _HowItWorks(),
-          ] else ...[
+            _HowItWorks(),
+          ] else if (_mode == _Mode.images)
+            ..._imagesInput(context)
+          else ...[
             Text('Copiez la légende d\'une publication (Instagram, TikTok…) ou le texte d\'une recette, puis collez-le ici.',
                 style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 14),
@@ -303,11 +359,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
               decoration: const InputDecoration(hintText: 'Pâtes crémeuses au poulet\nPour 4 personnes\n\nIngrédients :\n- 300 g de pâtes\n…'),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _textSource,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(labelText: 'Lien d\'origine (facultatif)', prefixIcon: Icon(Icons.link_rounded)),
-            ),
+            _sourceField(),
             const SizedBox(height: 18),
             FilledButton.icon(
               onPressed: _analyzeText,
@@ -327,6 +379,63 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
         ]),
       ),
     );
+  }
+
+  Widget _sourceField() => TextField(
+        controller: _textSource,
+        keyboardType: TextInputType.url,
+        decoration: const InputDecoration(labelText: 'Lien d\'origine (facultatif)', prefixIcon: Icon(Icons.link_rounded)),
+      );
+
+  List<Widget> _imagesInput(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    if (!ref.watch(claudeEnabledProvider)) return const [ClaudeNeeded(what: 'lire vos captures d\'écran')];
+    return [
+      Text('Faites une ou plusieurs captures d\'écran de la recette (légende ouverte, page d\'un livre…), puis ajoutez-les ici. '
+          'Elles sont envoyées à Claude (Anthropic) pour en lire le texte.',
+          style: t.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+      const SizedBox(height: 14),
+      if (_images.isNotEmpty) ...[
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final image in _images)
+            Stack(children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(Radii.md),
+                child: Image.memory(image, width: 84, height: 120, fit: BoxFit.cover, cacheWidth: 250,
+                    errorBuilder: (_, _, _) => const SizedBox(width: 84, height: 120, child: Icon(Icons.broken_image_outlined))),
+              ),
+              Positioned(
+                top: 2,
+                right: 2,
+                child: IconButton.filledTonal(
+                  tooltip: 'Retirer cette image',
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 16,
+                  onPressed: () => setState(() => _images.remove(image)),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ),
+            ]),
+        ]),
+        const SizedBox(height: 14),
+      ],
+      OutlinedButton.icon(
+        onPressed: _images.length >= ClaudeClient.maxImages ? null : _pickImages,
+        icon: const Icon(Icons.add_photo_alternate_outlined),
+        label: Text(_images.isEmpty ? 'Choisir des images' : 'Ajouter une image'),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+      ),
+      const SizedBox(height: 14),
+      _sourceField(),
+      const SizedBox(height: 18),
+      FilledButton.icon(
+        onPressed: _images.isEmpty ? null : _analyzeImages,
+        icon: const Icon(Icons.auto_awesome_rounded),
+        label: const Text('Lire la recette'),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+      ),
+    ];
   }
 
   Widget _analyzing(BuildContext context) {
@@ -385,8 +494,10 @@ class _HowItWorks extends ConsumerWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Comment ça marche', style: t.titleMedium),
         const SizedBox(height: 14),
-        item(Icons.travel_explore_rounded, 'Lecture des informations publiques',
-            'Données structurées des sites de cuisine, légendes et descriptions publiques, sous-titres YouTube, '
+        item(Icons.travel_explore_rounded, 'Lecture des informations publiques', kIsWeb
+            ? 'Sites de cuisine et vidéos YouTube : collez le lien. TikTok et Instagram ne se laissent pas lire par un téléphone : '
+                'ajoutez une capture d\'écran de la légende, ou donnez le nom du plat.'
+            : 'Données structurées des sites de cuisine, légendes et descriptions publiques, sous-titres YouTube, '
                 'et si besoin l\'audio de la vidéo transcrit sur cet appareil (à activer dans Paramètres).'),
         item(Icons.fact_check_outlined, 'Rien n\'est inventé',
             'Ce qui vient de la source n\'est jamais remplacé. Les valeurs estimées par Claude et les éléments douteux sont signalés pour vérification.'),
@@ -395,11 +506,11 @@ class _HowItWorks extends ConsumerWidget {
           aiOn ? 'IA activée' : 'Analyse 100 % locale',
           aiOn
               ? claudeOn
-                  ? 'Instagram et TikTok : la légende et la transcription sont envoyées à Claude (Anthropic). Autres liens : seulement si vous le demandez.'
+                  ? 'Le texte de la recette importée est envoyé à Claude (Anthropic). Si une vidéo ne donne pas la recette, Claude en cherche une similaire sur d\'autres sites.'
                   : 'Si l\'analyse locale ne suffit pas, le texte public de la recette est envoyé au fournisseur d\'IA configuré dans les paramètres.'
               : 'Aucune IA ni clé API : le texte est analysé sur votre appareil.',
         ),
-        Text('Instagram et Facebook masquent souvent leurs contenus : activez la transcription audio et yt-dlp, ou utilisez « Coller le texte ».',
+        if (!kIsWeb) Text('Instagram et Facebook masquent souvent leurs contenus : activez la transcription audio et yt-dlp, ou ajoutez le texte ou des captures d\'écran.',
             style: t.bodySmall?.copyWith(color: MijoteColors.honey)),
       ]),
     );

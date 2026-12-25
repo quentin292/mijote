@@ -49,6 +49,17 @@ final _numberedStep = RegExp(r'^\s*(?:[ée]tape\s*)?(\d{1,2})\s*[.):\-–]\s*(.+
     caseSensitive: false);
 final _emojiNumber = RegExp(r'^\s*([1-9]\u{FE0F}?\u{20E3}|🔟)\s*(.+)$', unicode: true);
 final _hashtagLine = RegExp(r'^(\s*#[\p{L}\p{N}_]+\s*)+$', unicode: true);
+
+/// Valeurs nutritionnelles (« 7 g de protéines », « Glucides : 14 g »), qui ne
+/// sont pas des ingrédients. « 30 g de protéines en poudre » en est un.
+final _nutritionLine = RegExp(
+    r'^[^\p{L}\d]*(?:'
+    r'[~≈]?\s*\d+(?:[.,]\d+)?\s*(?:k?cal(?:ories?)?|g(?:r|rammes?)?\s*(?:de\s+)?(?:prot(?:[ée]ines?)?|glucides?|lipides?|fibres?|carbs?|fat))'
+    r'|(?:k?cal(?:ories?)?|prot[ée]ines?|glucides?|lipides?|fibres?)\s*:?\s*\d+(?:[.,]\d+)?\s*(?:g|k?cal)?'
+    r')\s*(?:(?:/|par)\s*[\p{L} ]+)?[.!]?$',
+    caseSensitive: false,
+    unicode: true);
+
 final _servingsRe = RegExp(
     r'(?:pour|serves?|portions?|personnes?\s*:?)\s*:?\s*(\d{1,2})\s*(?:personnes?|pers\.?|parts?|portions?|people|servings?)?',
     caseSensitive: false);
@@ -100,7 +111,7 @@ ParsedRecipeText parseRecipeText(String input, {String? fallbackTitle}) {
   for (var i = 0; i < expanded.length; i++) {
     final line = expanded[i];
     if (line.isEmpty) continue;
-    if (_hashtagLine.hasMatch(line)) continue;
+    if (_hashtagLine.hasMatch(line) || _nutritionLine.hasMatch(line)) continue;
 
     // Métadonnées : portions et temps, quelle que soit la section.
     final folded = foldText(line);

@@ -7,8 +7,11 @@
 /// 4. Texte lisible de la page.
 /// 5. Analyse locale du texte, puis IA si elle ne suffit pas et si
 ///    l'utilisateur l'a activée.
+/// 6. Si la publication ne donne pas la recette : une recette vraiment
+///    similaire trouvée par Claude sur un autre site.
 /// Claude, s'il est activé, relit chaque import Instagram et TikTok ; pour les
-/// autres liens, il n'est appelé qu'à la demande ([ImportService.askClaude]).
+/// autres liens, il n'est appelé qu'à la demande ([ImportService.askClaude]),
+/// sauf sur téléphone, où il ouvre les pages que le navigateur ne peut pas lire.
 /// Le lien original est toujours conservé, même en cas d'échec.
 library;
 
@@ -20,6 +23,7 @@ import '../domain/recipe_text_parser.dart';
 import '../domain/spoken_recipe_parser.dart';
 import 'ai/ai_provider.dart';
 import 'ai/claude.dart';
+import 'ai/recipe_completion.dart' show SimilarPage;
 import 'media/transcriber.dart';
 import 'fetcher.dart';
 import 'html_meta.dart';
@@ -41,6 +45,15 @@ class ImportDraft {
   /// Légende d'une publication, sans la transcription.
   String? caption;
 
+  /// Ni la publication ni l'utilisateur n'ont dit de quel plat il s'agit.
+  bool dishUnknown = false;
+
+  /// Recettes proches, à proposer à l'utilisateur.
+  List<SimilarPage> candidates = [];
+
+  /// Ni ingrédient ni étape : il faut un autre moyen de lire la recette.
+  bool get isEmpty => recipe.ingredients.isEmpty && recipe.steps.isEmpty;
+
   /// La fiche vient d'une recette structurée ouverte depuis la légende.
   bool fromLinkedSite = false;
   List<String> keywords = [];
@@ -61,7 +74,7 @@ class ImportDraft {
 typedef ImportProgress = void Function(String step);
 
 class ImportService {
-  ImportService({Fetcher? fetcher, this.ai, this.claude, this.claudeKeyMissing = false, this.comparer, this.categories = const [], this.transcriber}) : fetcher = fetcher ?? Fetcher();
+  ImportService({Fetcher? fetcher, this.ai, this.claude, this.claudeKeyMissing = false, this.comparer, this.pageReader, this.categories = const [], this.transcriber, this.readPost}) : fetcher = fetcher ?? Fetcher();
   final Fetcher fetcher;
   final AiProvider? ai;
 
@@ -73,6 +86,12 @@ class ImportService {
 
   /// Compare la recette à d'autres sites, si l'utilisateur l'accepte.
   final ClaudeClient? comparer;
+
+  /// Ouvre les pages que l'appareil ne peut pas lire lui-même (page web).
+  final ClaudeClient? pageReader;
+
+  /// Lecture d'une publication par yt-dlp, si l'outil est installé.
+  final PostReader? readPost;
 
   /// Noms des catégories parmi lesquelles choisir.
   final List<String> categories;
@@ -99,7 +118,7 @@ class ImportService {
         case SourcePlatform.youtube:
           await _importSocial(url, platform, draft, onProgress);
           if (_claudeReads(platform) && !draft.fromLinkedSite) await _refineWithClaude(draft, onProgress);
-          if (_isClaudePlatform(platform)) await _compare(draft, onProgress);
+          await _compareOrFind(platform, draft, onProgress);
           if (claudeKeyMissing && _isClaudePlatform(platform)) {
             draft.warnings.add('Claude est activé, mais sa clé est introuvable : enregistrez-la à nouveau dans Paramètres → Import et IA.');
           }
@@ -126,10 +145,72 @@ class ImportService {
     final platform = sourceUrl == null ? SourcePlatform.manual : detectPlatform(sourceUrl);
     final draft = ImportDraft(Recipe(sourceUrl: sourceUrl, sourcePlatform: platform));
     await _structureText(text, draft, onProgress);
+    draft.caption = text;
     if (_claudeReads(platform)) await _refineWithClaude(draft, onProgress);
-    if (_isClaudePlatform(platform)) await _compare(draft, onProgress);
+    await _compareOrFind(platform, draft, onProgress);
     _finalize(draft);
     return draft;
+  }
+
+  /// Import depuis des captures d'écran ou des photos de la recette. Lève
+  /// [AiException] si Claude est absent ou ne trouve aucun texte.
+  Future<ImportDraft> importImages(List<Uint8List> images, {String? sourceUrl, ImportProgress? onProgress}) async {
+    final reader = claude;
+    if (reader is! ClaudeClient) throw AiException('Activez d\'abord Claude dans Paramètres → Import et IA.');
+    onProgress?.call('Lecture des images par Claude, cela peut prendre une minute…');
+    final text = await reader.readImages(images);
+    if (text.isEmpty) throw AiException('Claude n\'a trouvé aucun texte de recette sur ces images.');
+    final platform = sourceUrl == null ? SourcePlatform.manual : detectPlatform(sourceUrl);
+    final draft = ImportDraft(Recipe(sourceUrl: sourceUrl, sourcePlatform: platform))..usedAi = true;
+    draft.log.add('Texte lu par Claude sur ${images.length} image${images.length > 1 ? 's' : ''}.');
+    await _structureText(text, draft, onProgress);
+    draft.caption = text;
+    await _refineWithClaude(draft, onProgress);
+    await _compareOrFind(SourcePlatform.instagram, draft, onProgress);
+    _finalize(draft);
+    return draft;
+  }
+
+  /// Cherche une recette de [dish], nommé par l'utilisateur, pour remplir
+  /// [draft]. Lève [AiException] si la recherche échoue.
+  Future<void> findByName(ImportDraft draft, String dish, {ImportProgress? onProgress}) async {
+    if (comparer == null) throw AiException('Activez Claude et la comparaison dans Paramètres → Import et IA.');
+    final before = [...draft.warnings];
+    draft.warnings.clear();
+    try {
+      await _find(draft, onProgress, dish: dish);
+    } catch (_) {
+      draft.warnings.addAll(before);
+      rethrow;
+    }
+    _finalize(draft);
+  }
+
+  /// Remplit [draft] avec la recette de [page], choisie par l'utilisateur.
+  Future<void> usePage(ImportDraft draft, SimilarPage page, {ImportProgress? onProgress}) async {
+    final sub = ImportDraft(Recipe(sourceUrl: page.url));
+    await _importWebsite(page.url, sub, onProgress);
+    if (sub.recipe.ingredients.length < 2) throw FetchException('Cette page ne donne pas de recette lisible.');
+    // Ni la photo ni la description : ce ne sont pas celles de la publication.
+    final from = sub.recipe;
+    final r = draft.recipe
+      ..ingredients = [for (final i in from.ingredients) i..uncertain = true]
+      ..steps = [for (final s in from.steps) s..uncertain = true]
+      ..servings ??= from.servings
+      ..prepMinutes ??= from.prepMinutes
+      ..cookMinutes ??= from.cookMinutes
+      ..totalMinutes ??= from.totalMinutes;
+    if (r.title.isEmpty) r.title = from.title;
+    r.notes = _appendNote(r.notes, 'Recette reprise de : ${page.title} – ${page.url}');
+    draft
+      ..candidates = []
+      ..errorMessage = null
+      ..keywords = sub.keywords
+      ..categoryHint = sub.categoryHint
+      ..warnings.clear()
+      ..warnings.add('La publication ne donne pas la recette. Vous avez choisi « ${page.title} » : à vérifier.')
+      ..log.addAll(sub.log);
+    _finalize(draft);
   }
 
   bool _claudeReads(SourcePlatform p) => claude != null && _isClaudePlatform(p);
@@ -147,6 +228,53 @@ class ImportService {
     _applyAi(parsed, draft, 'Claude');
     await _compare(draft, null);
     _finalize(draft);
+  }
+
+  /// Compare la recette trouvée à d'autres, ou en cherche une si la
+  /// publication ne la donne pas.
+  Future<void> _compareOrFind(SourcePlatform p, ImportDraft draft, ImportProgress? onProgress) async {
+    if (draft.recipe.ingredients.length >= 2) {
+      if (_isClaudePlatform(p)) await _compare(draft, onProgress);
+      return;
+    }
+    if (comparer == null || p == SourcePlatform.manual || p == SourcePlatform.website) return;
+    if (_textForClaude(draft).trim().isEmpty && draft.recipe.title.trim().isEmpty) {
+      draft.dishUnknown = true;
+      return;
+    }
+    try {
+      await _find(draft, onProgress);
+    } on AiException catch (e) {
+      draft.log.add('Recherche d\'une recette similaire impossible : ${e.message}');
+      draft.warnings.add('Aucune recette similaire n\'a été cherchée : ${e.message}');
+    }
+  }
+
+  Future<void> _find(ImportDraft draft, ImportProgress? onProgress, {String? dish}) async {
+    final c = comparer!;
+    final r = draft.recipe;
+    onProgress?.call('Recherche d\'une recette similaire sur d\'autres sites, cela peut prendre une minute…');
+    final found = await c.findRecipe(r, categories, text: _textForClaude(draft), dish: dish);
+    draft.log.add('Coût estimé de la recherche : ${formatEuros(c.lastCost)}.');
+    draft.dishUnknown = found.dishUnknown;
+    draft.candidates = found.candidates;
+    if (found.dishUnknown) {
+      draft.log.add('Rien ne dit de quel plat il s\'agit : aucune recette cherchée.');
+      return;
+    }
+    if (r.ingredients.length >= 2) {
+      // Les remarques précédentes portaient sur une fiche vide.
+      draft.warnings.clear();
+      draft.errorMessage = null;
+      draft.usedAi = true;
+    }
+    draft.categories = found.categories;
+    draft.mainIngredients = found.mainIngredients;
+    draft.warnings.addAll(found.warnings);
+    draft.log.addAll(found.warnings);
+    for (final line in found.notes) {
+      r.notes = _appendNote(r.notes, line);
+    }
   }
 
   /// Recherche de recettes similaires. Un échec laisse la fiche telle quelle.
@@ -181,8 +309,18 @@ class ImportService {
     }
     onProgress?.call('Relecture par Claude, cela peut prendre une minute…');
     try {
-      _applyAi(await structureWithAi(claude!, _textForClaude(draft)), draft, 'Claude', replaceTitle: true);
+      final parsed = await structureWithAi(claude!, _textForClaude(draft));
       final r = draft.recipe;
+      if (parsed.ingredients.isEmpty && parsed.steps.isEmpty &&
+          r.ingredients.every((i) => i.uncertain) && r.steps.every((s) => s.uncertain)) {
+        // L'analyse locale n'avait que des suppositions, tirées d'un texte qui
+        // n'est pas une recette.
+        r
+          ..ingredients = []
+          ..steps = [];
+        draft.warnings.clear();
+      }
+      _applyAi(parsed, draft, 'Claude', replaceTitle: true);
       if (r.ingredients.isEmpty && r.steps.isEmpty) {
         draft.warnings.add(draft.transcript != null
             ? 'Claude a lu la légende et la transcription, mais elles ne contiennent pas la recette.'
@@ -227,7 +365,15 @@ class ImportService {
 
   Future<void> _importWebsite(String url, ImportDraft draft, ImportProgress? onProgress) async {
     onProgress?.call('Lecture de la page…');
-    final page = await fetcher.get(url);
+    final FetchedPage page;
+    try {
+      page = await fetcher.get(url);
+    } on FetchException catch (e) {
+      if (pageReader == null) rethrow;
+      draft.log.add(e.message);
+      await _readPageWithClaude(url, draft, onProgress);
+      return;
+    }
     final doc = parseHtml(page.body);
     final meta = extractMeta(doc, page.finalUrl);
     final r = draft.recipe;
@@ -246,6 +392,25 @@ class ImportService {
     r.description = meta.description;
     final text = extractReadableText(doc);
     await _structureText(text, draft, onProgress, keepTitle: true);
+  }
+
+  /// Page web : le navigateur n'a pas le droit d'ouvrir un autre site, Claude
+  /// l'ouvre à sa place et en rend le texte.
+  Future<void> _readPageWithClaude(String url, ImportDraft draft, ImportProgress? onProgress) async {
+    onProgress?.call('Lecture de la page par Claude, cela peut prendre une minute…');
+    final String text;
+    try {
+      text = await pageReader!.readPage(url);
+    } on AiException catch (e) {
+      throw FetchException(e.message);
+    }
+    draft.log.add('Page ouverte par Claude.');
+    await _structureText(text, draft, onProgress);
+    try {
+      _applyAi(await structureWithAi(pageReader!, text), draft, 'Claude', replaceTitle: true);
+    } on AiException catch (e) {
+      draft.log.add('Claude non utilisé : ${e.message}');
+    }
   }
 
   Future<void> _importPinterest(String url, ImportDraft draft, ImportProgress? onProgress) async {
@@ -276,7 +441,7 @@ class ImportService {
   }
 
   Future<void> _importSocial(String url, SourcePlatform p, ImportDraft draft, ImportProgress? onProgress) async {
-    final social = SocialExtractor(fetcher);
+    final social = SocialExtractor(fetcher, readPost: readPost);
     onProgress?.call('Récupération du contenu public ${p.label}…');
     final c = switch (p) {
       SourcePlatform.tiktok => await social.tiktok(url),
@@ -306,8 +471,7 @@ class ImportService {
       }
       // Claude lira la transcription.
       if (draft.transcript != null && _claudeReads(p)) return;
-      draft.errorMessage = '${p.label} ne rend pas le texte de cette publication accessible. '
-          'Copiez la légende et utilisez « Coller le texte », ou complétez la fiche à la main.';
+      draft.errorMessage = '${p.label} ne rend pas le texte de cette publication accessible.';
       return;
     }
     await _structureText(text, draft, onProgress, keepTitle: r.title.isNotEmpty);

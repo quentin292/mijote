@@ -71,6 +71,9 @@
         start();
       }
 
+      // Demande au navigateur de ne pas effacer les recettes ni la clé Claude.
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('sw.js');
         // Garde aussi, dès la première visite, les fichiers déjà chargés.
