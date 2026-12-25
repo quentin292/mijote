@@ -210,6 +210,9 @@ void main() {
     expect(calls, 1);
     expect(r.sourceUrl, 'https://cuisine.example/x');
     expect(r.extractionWarnings.first, contains('introuvable'));
+    // Restée vide : le même lien la redemande, sans doublon.
+    expect((await requestImport(pc.repo, 'https://cuisine.example/x')).id, asked.id);
+    expect(isPendingImport((await pc.repo.getRecipe(asked.id))!), isTrue);
   });
 
   test('code de liaison : aller-retour, lien complet et texte invalide', () {

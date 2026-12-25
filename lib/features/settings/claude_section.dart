@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -88,7 +89,7 @@ class _ClaudeSectionState extends ConsumerState<ClaudeSection> {
       _hasKey = true;
       _result = null;
     });
-    showMessage(context, 'Clé enregistrée dans le coffre du système.');
+    showMessage(context, 'Clé enregistrée : Claude est activé.');
   }
 
   Future<void> _deleteKey() async {
@@ -168,9 +169,10 @@ class _ClaudeSectionState extends ConsumerState<ClaudeSection> {
     return SettingsCard(
       title: 'Assistant Claude (facultatif)',
       subtitle:
-          'Claude Haiku relit les imports Instagram et TikTok, répond à vos '
-          'questions sur vos recettes et complète une adaptation Thermomix. '
-          'Il ne crée jamais de recette.',
+          'Claude Haiku lit les recettes importées et vos captures d’écran, '
+          'cherche une recette similaire si une vidéo ne la donne pas, répond '
+          'à vos questions et complète une adaptation Thermomix. '
+          'Il n’invente jamais de recette.',
       children: [
         if (!AppServices.secureStorageAvailable)
           const InfoBanner(
@@ -202,10 +204,15 @@ class _ClaudeSectionState extends ConsumerState<ClaudeSection> {
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
               labelText: 'Votre clé API Anthropic',
-              helperMaxLines: 3,
-              helperText:
-                  'Rangée dans le coffre sécurisé du système, jamais dans la '
-                  'base, les sauvegardes ou la synchronisation.',
+              helperMaxLines: 6,
+              helperText: kIsWeb
+                  ? 'Gardée dans ce navigateur, sur cet appareil seulement : '
+                        'ni dans Google Drive, ni sur l’ordinateur. Créez une '
+                        'clé réservée au téléphone, avec une limite de '
+                        'dépenses : en cas de perte, vous n’aurez qu’elle à '
+                        'supprimer dans la Console Anthropic.'
+                  : 'Rangée dans le coffre sécurisé du système, jamais dans la '
+                        'base, les sauvegardes ou la synchronisation.',
             ),
           ),
           const SizedBox(height: 10),
@@ -243,8 +250,8 @@ class _ClaudeSectionState extends ConsumerState<ClaudeSection> {
             title: const Text('Comparer avec d’autres recettes'),
             subtitle: const Text(
               'À l’import, Claude cherche des recettes similaires sur le Web '
-              'pour vérifier et compléter la fiche. Environ 1 à 3 centimes '
-              'par recette.',
+              'pour vérifier la fiche, la compléter, ou la remplir si la vidéo '
+              'ne donne pas la recette. Environ 1 à 4 centimes par recette.',
             ),
             value: enabled && _hasKey && settings['claude.compare'] != '0',
             onChanged: enabled && _hasKey
@@ -260,14 +267,15 @@ class _ClaudeSectionState extends ConsumerState<ClaudeSection> {
           title: 'Ces textes quittent l’appareil vers Anthropic',
           message:
               'Import Instagram ou TikTok, à chaque fois : légende et '
-              'transcription (12 000 caractères au plus). Autre lien : le '
-              'texte de la page, seulement si vous le demandez. Question : la '
+              'transcription (12 000 caractères au plus). '
+              '${kIsWeb ? 'Site de cuisine : son adresse, que Claude ouvre pour vous. ' : 'Autre lien : le texte de la page, seulement si vous le demandez. '}'
+              'Images : celles que vous choisissez à l’import. Question : la '
               'question et la recette, ou trois recettes au plus. Thermomix : '
-              'l’étape et la liste d’ingrédients. Comparaison : la recette '
-              'importée et vos noms de catégories ; Claude envoie des mots du '
-              'plat à un moteur de recherche.\n'
-              'Jamais envoyés : photos, son des vidéos, notes, commentaires, '
-              'planning et courses.',
+              'l’étape et la liste d’ingrédients. Comparaison et recherche : '
+              'la recette ou la légende importée, et vos noms de catégories ; '
+              'Claude envoie des mots du plat à un moteur de recherche.\n'
+              'Jamais envoyés : photos de vos recettes, son des vidéos, notes, '
+              'commentaires, planning et courses.',
         ),
         const SizedBox(height: 16),
         Text('Budget de cet appareil', style: t.titleSmall),

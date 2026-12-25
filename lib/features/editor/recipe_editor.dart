@@ -400,6 +400,9 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
         Text('Difficulté', style: t.titleSmall),
         const SizedBox(height: 8),
         SegmentedButton<int>(
+          // Sans coche et avec peu de marge : « Moyenne » tient sur un iPhone.
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
           segments: [
             const ButtonSegment(value: 0, label: Text('—')),
             for (final d in Difficulty.values) ButtonSegment(value: d.value, label: Text(d.label)),

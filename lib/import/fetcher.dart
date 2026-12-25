@@ -47,7 +47,9 @@ class Fetcher {
     } on TimeoutException {
       throw FetchException('Le site met trop de temps à répondre.');
     } catch (e) {
-      throw FetchException('Impossible de joindre le site. Vérifiez votre connexion Internet.');
+      throw FetchException(kIsWeb
+          ? 'Ce site ne se laisse pas lire par une page web.'
+          : 'Impossible de joindre le site. Vérifiez votre connexion Internet.');
     }
     final bytes = await _readLimited(res.stream, timeout);
     final body = _decode(bytes, res.headers['content-type']);

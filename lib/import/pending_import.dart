@@ -1,9 +1,9 @@
-/// Import d'un lien demandé depuis la page web (iPhone).
+/// Import d'un lien confié à l'ordinateur depuis la page web (iPhone).
 ///
-/// Un navigateur n'a pas le droit de lire TikTok, Instagram ou un site de
-/// cuisine à la place de l'utilisateur. La page enregistre donc une fiche
-/// provisoire, que la synchronisation transmet à l'ordinateur ; celui-ci fait
-/// l'import et complète la même fiche.
+/// La page importe elle-même ce qu'elle peut. Pour une vidéo TikTok ou
+/// Instagram, qu'un navigateur n'a pas le droit de lire, l'utilisateur peut
+/// préférer l'ordinateur : la page enregistre une fiche provisoire, que la
+/// synchronisation lui transmet ; il fait l'import et complète la même fiche.
 library;
 
 import '../data/image_store.dart';
@@ -17,10 +17,19 @@ const pendingImportNotice = 'En attente de votre ordinateur : la recette sera co
 
 bool isPendingImport(Recipe r) => r.extractionWarnings.contains(pendingImportNotice);
 
-/// Enregistre la fiche provisoire de [url], ou renvoie la recette qui a déjà ce lien.
+/// Enregistre la fiche provisoire de [url], ou renvoie la recette qui a déjà ce
+/// lien. Une fiche restée vide après un import raté est redemandée.
 Future<Recipe> requestImport(AppRepository repo, String url) async {
   final known = (await repo.loadRecipes()).where((r) => r.sourceUrl == url).firstOrNull;
-  if (known != null) return known;
+  if (known != null) {
+    if (known.ingredients.isEmpty && known.steps.isEmpty && !isPendingImport(known)) {
+      known
+        ..extractionStatus = ExtractionStatus.incomplete
+        ..extractionWarnings = [pendingImportNotice];
+      await repo.saveRecipe(known);
+    }
+    return known;
+  }
   final platform = detectPlatform(url);
   final r = Recipe(
     title: 'Recette ${platform == SourcePlatform.website ? Uri.parse(url).host.replaceFirst('www.', '') : platform.label} à compléter',

@@ -190,8 +190,8 @@ class AppServices {
     }
   }
 
-  /// La clé va uniquement dans le coffre sécurisé du système. Vide : elle est
-  /// effacée et Claude est désactivé.
+  /// La clé va uniquement dans le coffre sécurisé du système, et Claude est
+  /// activé. Vide : elle est effacée et Claude est désactivé.
   Future<void> saveClaudeKey(String key) async {
     if (key.isEmpty) await repo.setSetting('claude.enabled', '0');
     if (!secureStorageAvailable) {
@@ -199,6 +199,7 @@ class AppServices {
       throw StateError('Le coffre sécurisé du système est indisponible : la clé API n\'a pas été enregistrée.');
     }
     key.isEmpty ? await _secure.delete(key: 'claude.apiKey') : await _secure.write(key: 'claude.apiKey', value: key);
+    if (key.isNotEmpty) await repo.setSetting('claude.enabled', '1');
   }
 
   // ----------------------------------------------- Transcription audio
@@ -232,6 +233,8 @@ class AppServices {
       claudeKeyMissing: reader == null && await repo.getSetting('claude.enabled') == '1',
       // Activée avec Claude, sauf si l'utilisateur l'a coupée.
       comparer: await repo.getSetting('claude.compare') == '0' ? null : reader,
+      pageReader: kIsWeb ? reader : null,
+      readPost: ytdlp.isInstalled ? ytdlp.describe : null,
       categories: [for (final c in await repo.loadCategories()) c.name],
       transcriber: tr,
     );

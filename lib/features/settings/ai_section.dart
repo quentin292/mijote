@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -112,6 +113,22 @@ class _AiSectionState extends ConsumerState<AiSection> {
     final cfg = _config;
     final remote = _kind != AiKind.none && !cfg.isLocal;
 
+    // Un navigateur ne peut ni écouter une vidéo, ni joindre une IA locale.
+    if (kIsWeb) {
+      return const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SettingsCard(
+          title: 'Importer depuis ce téléphone',
+          children: [
+            HelpText('Avec Claude, le téléphone importe seul : sites de cuisine, captures d\'écran, ou recette '
+                'similaire trouvée d\'après le nom du plat. Sans Claude, « Texte » marche toujours.'),
+            HelpText('TikTok et Instagram ne laissent pas une page web lire leurs vidéos : ajoutez une capture '
+                'd\'écran de la légende.'),
+          ],
+        ),
+        ClaudeSection(),
+      ]);
+    }
+
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SettingsCard(
         title: 'Comment Clairemomix lit une recette',
@@ -122,7 +139,7 @@ class _AiSectionState extends ConsumerState<AiSection> {
           HelpText('Clairemomix n\'invente jamais d\'ingrédient ni de quantité : ce qui est incertain est signalé '
               'pour que vous le vérifiiez avant d\'enregistrer.'),
           HelpText('Si la légende ne contient pas la recette, la transcription audio (ci-dessous) peut écouter la vidéo. '
-              'Instagram et Facebook limitent l\'accès aux publications : installez yt-dlp, ou collez le texte de la légende.'),
+              'Instagram et Facebook limitent l\'accès aux publications : installez yt-dlp, ou ajoutez le texte ou des captures d\'écran.'),
         ],
       ),
       const TranscriptionSection(),
